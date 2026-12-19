@@ -1,0 +1,26 @@
+{
+  "name": "clearpack-stem",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Compiles synthetic STEM assignments (Markdown + LaTeX) into one accessible, offline, sub-100 KB HTML study pack.",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "node --watch-path=src --watch-path=scripts scripts/build.ts",
+    "build": "node scripts/build.ts",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json && tsc -p tsconfig.node.json",
+    "test": "node --test --test-timeout=10000 \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
+    "test:update": "node --test --test-timeout=10000 --test-update-snapshots \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
+    "verify:pack": "node scripts/verify-pack.ts",
+    "verify": "npm run typecheck && npm test && npm run verify:pack",
+    "eval:prompt": "node scripts/eval-prompt.ts",
+    "serve:dist": "node scripts/serve-dist.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
+  }
+}

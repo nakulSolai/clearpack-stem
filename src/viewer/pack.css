@@ -1,0 +1,100 @@
+/* ClearPack pack styles. Inlined byte-exact under a hash CSP: no url(), no @import, no external fonts.
+   Text colours are >= 7:1 against their background (WCAG AAA); focus rings are >= 3:1. */
+
+:root {
+  --fg: #1a1a1a; --bg: #fff; --muted: #4a4a4a; --link: #0b4ea2; --focus: #0b4ea2;
+  --warn: #7a2100; --mark: #fff3b0; --line: #767676;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-cp-theme=light]) {
+    --fg: #f0f0f0; --bg: #121212; --muted: #c8c8c8; --link: #9ecbff; --focus: #9ecbff;
+    --warn: #ffb59a; --mark: #4a3f00; --line: #8a8a8a;
+    color-scheme: dark;
+  }
+}
+:root[data-cp-theme=dark] {
+  --fg: #f0f0f0; --bg: #121212; --muted: #c8c8c8; --link: #9ecbff; --focus: #9ecbff;
+  --warn: #ffb59a; --mark: #4a3f00; --line: #8a8a8a;
+  color-scheme: dark;
+}
+:root[data-cp-theme=contrast] {
+  --fg: #fff; --bg: #000; --muted: #fff; --link: #ff0; --focus: #ff0;
+  --warn: #ff0; --mark: #3a3a00; --line: #fff;
+  color-scheme: dark;
+}
+
+:root[data-cp-size="125"] { font-size: 125%; }
+:root[data-cp-size="150"] { font-size: 150%; }
+:root[data-cp-size="200"] { font-size: 200%; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  color: var(--fg);
+  background: var(--bg);
+  font: 1.125rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow-wrap: break-word;
+}
+:root[data-cp-lh="1.8"] body { line-height: 1.8; }
+:root[data-cp-lh="2"] body { line-height: 2; }
+
+main, .cp-foot { max-width: 70ch; margin: 0 auto; padding: 1.5rem 1.25rem; }
+main { padding-bottom: 3rem; }
+main:focus { outline: none; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 2.25rem 0 1rem; }
+h1 { font-size: 2rem; margin-top: 1rem; }
+h2 { font-size: 1.5rem; }
+h3 { font-size: 1.25rem; }
+p, ul, ol, dl, pre { margin: 0 0 1.25rem; }
+ul, ol { padding-left: 1.75rem; }
+li { margin: 0.5rem 0; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 2.25rem 0; }
+a { color: var(--link); text-underline-offset: 0.15em; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace; font-size: 0.95em; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+math { font-size: 1.15em; }
+.cp-dm { overflow-x: auto; padding: 0.5rem 0; margin: 0 0 1.25rem; }
+.cp-warn { color: var(--warn); font-weight: 600; }
+.cp-eq { margin: 0 0 1.5rem; }
+.cp-eq-cap { margin: 0; color: var(--muted); font-size: 0.95rem; font-weight: 600; }
+.cp-eq .cp-dm { margin: 0; }
+.cp-mw { font-weight: 400; }
+p.cp-mw { border-left: 4px solid var(--warn); padding-left: 0.75rem; margin: 0.5rem 0 0; }
+.cp-mw code { overflow-wrap: anywhere; }
+merror { color: var(--warn); outline: 1px dashed var(--warn); }
+.cp-s { scroll-margin-top: 2rem; }
+.cp-s:focus { outline: none; }
+.cp-s:target, .cp-s:focus-visible { background: var(--mark); outline: 2px solid var(--focus); }
+
+.cp-sr {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.cp-skip {
+  position: absolute; left: 0.5rem; top: -100rem; z-index: 10; padding: 0.5rem 1rem;
+  color: var(--link); background: var(--bg); border: 3px solid var(--focus);
+}
+.cp-skip:focus { top: 0.5rem; }
+.cp-foot { color: var(--muted); border-top: 1px solid var(--line); font-size: 0.95rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-cp-motion=reduce]) { scroll-behavior: smooth; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+:root[data-cp-motion=reduce] *, :root[data-cp-motion=reduce] *::before, :root[data-cp-motion=reduce] *::after {
+  animation: none !important; transition: none !important;
+}
+
+@media print {
+  .cp-skip, .cp-foot { display: none; }
+  body { color: #000; background: #fff; font-size: 12pt; }
+  main { max-width: none; padding: 0; }
+  a { color: #000; }
+  .cp-dm { overflow: visible; }
+}

@@ -1,0 +1,7 @@
+{
+  "//": "Browser code: the pack viewer runtime and the Studio.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["es2020", "dom", "dom.iterable"], "types": [] },
+  "include": ["src/viewer/**/*.ts", "src/studio/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}

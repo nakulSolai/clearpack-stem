@@ -1,0 +1,7 @@
+{
+  "//": "Purity gate: src/core may not touch the DOM, Node, console or TextEncoder.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["es2020"], "types": [] },
+  "include": ["src/core/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}
