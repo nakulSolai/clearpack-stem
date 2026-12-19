@@ -4,7 +4,7 @@
  * so the runtime can highlight what the focused treeitem draws. Every text goes through escapeHtml.
  */
 import type { BigOpNode, MathExpression, MathNode } from './types.ts';
-import { ACCENT_OVER, BIGOP_TEXT } from './mathCommands.ts';
+import { ACCENTS, BIGOP_TEXT } from './mathCommands.ts';
 import { escapeHtml } from './text.ts';
 
 const SIGN_GLYPH: Readonly<Record<string, string>> = { '-': '\u2212', '+': '+', '±': '±', '∓': '∓' };
@@ -14,12 +14,6 @@ const el = (tag: string, n: MathNode, inner: string): string => `<${tag} data-cp
 const mo = (text: string): string => `<mo>${escapeHtml(text)}</mo>`;
 const SIGN_SYMBOLS: ReadonlySet<string> = new Set(['+', '\u2212', '±', '∓']);
 
-/** An identifier whose text ends in an accent mark (from \vec, \bar ...) is drawn as <mover>. */
-function ident(n: MathNode, text: string): string {
-  const over = text.length > 1 ? ACCENT_OVER.get(text.slice(-1)) : undefined;
-  if (over === undefined) return el('mi', n, escapeHtml(text));
-  return `<mover accent="true" data-cp-n="${escapeHtml(n.id)}"><mi>${escapeHtml(text.slice(0, -1))}</mi>${mo(over)}</mover>`;
-}
 
 /** MathML collapses edge spaces in mtext; keep the author's spacing visible. */
 const mtext = (text: string): string => escapeHtml(text).replace(/^ +| +$/g, (m) => '\u00a0'.repeat(m.length));
@@ -42,7 +36,7 @@ function bigop(n: BigOpNode): string {
 function node(n: MathNode): string {
   switch (n.kind) {
     case 'number': return el('mn', n, escapeHtml(n.value));
-    case 'ident': return ident(n, n.text);
+    case 'ident': return el('mi', n, escapeHtml(n.text));
     case 'symbol': return SIGN_SYMBOLS.has(n.text) ? el('mo', n, escapeHtml(n.text)) : el('mi', n, escapeHtml(n.text));
     case 'text': return el('mtext', n, mtext(n.text));
     case 'op': return el('mo', n, escapeHtml(n.text));
@@ -63,9 +57,13 @@ function node(n: MathNode): string {
     case 'bigop': return bigop(n);
     case 'fn': {
       const name = `<mi>${escapeHtml(n.name)}</mi>`;
-      const head = n.sup ? `<msup>${name}${node(n.sup)}</msup>` : name;
+      const sub = n.sub ? node(n.sub) : '';
+      const sup = n.sup ? node(n.sup) : '';
+      const head = n.sub && n.sup ? `<msubsup>${name}${sub}${sup}</msubsup>`
+        : n.sub ? `<msub>${name}${sub}</msub>` : n.sup ? `<msup>${name}${sup}</msup>` : name;
       return el('mrow', n, `${head}<mo>\u2061</mo>${node(n.arg)}`);
     }
+    case 'accent': return `<mover accent="true" data-cp-n="${escapeHtml(n.id)}">${node(n.base)}${mo(ACCENTS[n.accent].over)}</mover>`;
     case 'fallback': return el('merror', n, `<mtext>${mtext(n.raw)}</mtext>`);
   }
 }

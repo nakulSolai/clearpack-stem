@@ -27,7 +27,7 @@ export interface MathToken { readonly kind: MathTokenKind; readonly text: string
 // ── math tree ──
 export type MathRole = 'root' | 'numerator' | 'denominator' | 'radicand' | 'index' | 'base' | 'subscript'
   | 'superscript' | 'lowerLimit' | 'upperLimit' | 'body' | 'differential' | 'argument' | 'operand'
-  | 'term' | 'factor' | 'side' | 'operator' | 'content';
+  | 'term' | 'factor' | 'side' | 'operator' | 'content' | 'logBase' | 'accented';
 export type RowKind = 'relation' | 'sum' | 'product';
 export type OpClass = 'rel' | 'add' | 'mul';
 export type SignSymbol = '-' | '+' | '±' | '∓';
@@ -58,11 +58,15 @@ export interface BigOpNode extends MathNodeBase {
   readonly lower: MathNode | null; readonly upper: MathNode | null;
   readonly body: MathNode | null; readonly differential: IdentNode | null;
 }
-export interface FnNode extends MathNodeBase { readonly kind: 'fn'; readonly name: FnName; readonly sup: MathNode | null; readonly arg: MathNode }
+/** `sub` is only ever set for \log (its base: \log_2 x reads "log base 2 of x"); children order: sub, sup, arg. */
+export interface FnNode extends MathNodeBase { readonly kind: 'fn'; readonly name: FnName; readonly sub: MathNode | null; readonly sup: MathNode | null; readonly arg: MathNode }
+/** \vec \bar \hat \tilde \dot \ddot (\overline, \widehat, \widetilde normalize to bar, hat, tilde) over any sub-expression. */
+export type AccentName = 'vec' | 'bar' | 'hat' | 'tilde' | 'dot' | 'ddot';
+export interface AccentNode extends MathNodeBase { readonly kind: 'accent'; readonly accent: AccentName; readonly base: MathNode }
 export interface FallbackNode extends MathNodeBase { readonly kind: 'fallback'; readonly raw: string; readonly reason: FallbackReason; readonly message: string }
 
 export type MathNode = NumberNode | IdentNode | SymbolNode | TextNode | OperatorNode | RowNode | SignNode
-  | GroupNode | FracNode | SqrtNode | ScriptNode | BigOpNode | FnNode | FallbackNode;
+  | GroupNode | FracNode | SqrtNode | ScriptNode | BigOpNode | FnNode | AccentNode | FallbackNode;
 export type MathNodeKind = MathNode['kind'];
 
 export interface MathIssue { readonly reason: FallbackReason; readonly message: string; readonly span: SourceSpan; readonly nodeId: MathNodeId }
@@ -79,7 +83,7 @@ export interface MathExpression {
 /** Plain-language part names spoken in the tree (no position numbers; the screen reader reads aria-posinset/setsize). '' = row item or root. */
 export type PartLabel = '' | 'numerator' | 'denominator' | 'inside the square root' | 'inside the root'
   | 'root index' | 'base' | 'exponent' | 'subscript' | 'lower limit' | 'upper limit' | 'body'
-  | 'variable of integration' | 'function input' | 'inside the brackets';
+  | 'variable of integration' | 'function input' | 'inside the brackets' | 'log base' | 'under the accent';
 
 // ── markdown (intermediate) ──
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;

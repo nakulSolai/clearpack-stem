@@ -158,7 +158,6 @@ const MSG = {
   twice: (what: string): string => `This equation has two ${what} on the same part${TYPED}`,
   textBraces: (cmd: string): string => `The command ${cmd} needs its words in braces, like ${cmd}{m/s}${TYPED}`,
   unknownCommand: (cmd: string): string => `The command ${cmd} is not supported yet${PART_TYPED}`,
-  accentArg: (cmd: string): string => `The command ${cmd} works on one letter, like ${cmd}{x}${PART_TYPED}`,
   environment: (name: string | undefined): string => (name === undefined
     ? `\\begin blocks are not supported yet${PART_TYPED}`
     : `The ${name} block (\\begin{${name}}) is not supported yet${PART_TYPED}`),
@@ -421,14 +420,24 @@ function parseTokens(input: readonly MathToken[], source: string): MathNode {
         return { ...D, kind: 'sqrt', span: span(t.span.start, lastEnd), index, radicand };
       }
       case 'fn': {
-        if (peek().kind === 'sub') {
-          // \log_2 x: FnNode has no subscript, so read a subscripted name followed by its input.
+        // Only \log takes a subscript (its base). \sin_1 x stays a subscripted name followed by its input.
+        if (peek().kind === 'sub' && c.name !== 'log') {
           return scripts({ ...D, kind: 'ident', span: t.span, text: c.text, spoken: c.spoken });
         }
+        let sub: MathNode | null = null;
         let sup: MathNode | null = null;
-        if (peek().kind === 'sup') sup = arg(typed(next()));
+        while (peek().kind === 'sub' || peek().kind === 'sup') {
+          const s = next();
+          if (s.kind === 'sub') {
+            if (sub || c.name !== 'log') fail('unexpected-token', MSG.misplaced(typed(s)), s);
+            sub = arg(typed(s));
+          } else {
+            if (sup) fail('unexpected-token', MSG.misplaced(typed(s)), s);
+            sup = arg(typed(s));
+          }
+        }
         const input = isAdd(peek()) ? signed() : canStart(peek()) ? power() : fail('missing-argument', MSG.missingAfter(typed(t)), t);
-        return { ...D, kind: 'fn', span: span(t.span.start, lastEnd), name: c.name, sup, arg: input };
+        return { ...D, kind: 'fn', span: span(t.span.start, lastEnd), name: c.name, sub, sup, arg: input };
       }
       case 'bigop': {
         let lower: MathNode | null = null;
@@ -462,12 +471,7 @@ function parseTokens(input: readonly MathToken[], source: string): MathNode {
       case 'ident': return { ...D, kind: 'ident', span: t.span, text: c.text, spoken: c.spoken };
       case 'accent': {
         const base = arg(typed(t));
-        const at = span(t.span.start, lastEnd);
-        if (base.kind !== 'ident') {
-          return { ...D, kind: 'fallback', span: at, raw: source.slice(at.start, at.end), reason: 'unknown-command', message: MSG.accentArg(t.text) };
-        }
-        const spoken = c.before ? `${c.word} ${base.spoken}` : `${base.spoken} ${c.word}`;
-        return { ...D, kind: 'ident', span: at, text: base.text + c.mark, spoken };
+        return { ...D, kind: 'accent', span: span(t.span.start, lastEnd), accent: c.accent, base };
       }
       case 'symbol': return { ...D, kind: 'symbol', span: t.span, text: c.text, spoken: c.spoken };
       case 'text': // the tokenizer leaves \text as a command only when its braces are missing or unclosed
@@ -524,7 +528,8 @@ export function childrenOf(node: MathNode): readonly MathNode[] {
     case 'sqrt': return present(node.index, node.radicand);
     case 'script': return present(node.base, node.sub, node.sup);
     case 'bigop': return present(node.lower, node.upper, node.body, node.differential);
-    case 'fn': return present(node.sup, node.arg);
+    case 'fn': return present(node.sub, node.sup, node.arg);
+    case 'accent': return [node.base];
     default: return [];
   }
 }
@@ -539,7 +544,8 @@ function childRoles(node: MathNode): readonly MathRole[] {
     case 'sqrt': return [...roleIf(node.index, 'index'), 'radicand'];
     case 'script': return ['base', ...roleIf(node.sub, 'subscript'), ...roleIf(node.sup, 'superscript')];
     case 'bigop': return [...roleIf(node.lower, 'lowerLimit'), ...roleIf(node.upper, 'upperLimit'), ...roleIf(node.body, 'body'), ...roleIf(node.differential, 'differential')];
-    case 'fn': return [...roleIf(node.sup, 'superscript'), 'argument'];
+    case 'fn': return [...roleIf(node.sub, 'logBase'), ...roleIf(node.sup, 'superscript'), 'argument'];
+    case 'accent': return ['accented'];
     default: return [];
   }
 }
@@ -564,7 +570,8 @@ function finalize(node: MathNode, id: MathNodeId, role: MathRole, depth: number)
       ...node, id, role, lower: takeIf(node.lower), upper: takeIf(node.upper), body: takeIf(node.body),
       differential: takeIf(node.differential) as IdentNode | null,
     };
-    case 'fn': return { ...node, id, role, sup: takeIf(node.sup), arg: take() };
+    case 'fn': return { ...node, id, role, sub: takeIf(node.sub), sup: takeIf(node.sup), arg: take() };
+    case 'accent': return { ...node, id, role, base: take() };
     default: return { ...node, id, role };
   }
 }

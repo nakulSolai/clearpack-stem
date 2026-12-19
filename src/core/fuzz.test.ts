@@ -25,7 +25,7 @@ const ALPHABET = [
 const WHOLE: ReadonlySet<FallbackReason> = new Set<FallbackReason>(['unbalanced', 'unexpected-token', 'missing-argument', 'too-deep', 'too-long', 'internal-error']);
 const PARTS: ReadonlySet<PartLabel> = new Set<PartLabel>(['', 'numerator', 'denominator', 'inside the square root', 'inside the root',
   'root index', 'base', 'exponent', 'subscript', 'lower limit', 'upper limit', 'body', 'variable of integration',
-  'function input', 'inside the brackets']);
+  'function input', 'inside the brackets', 'log base', 'under the accent']);
 
 function parseOrExplain(src: string, id: MathId): MathParseResult {
   try {

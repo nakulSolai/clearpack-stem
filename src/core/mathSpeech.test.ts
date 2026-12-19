@@ -58,7 +58,10 @@ const GOLDENS: ReadonlyArray<readonly [string, string]> = [
   ['\\sin^2 x + \\cos^2 x = 1', 'sine squared of x plus cosine squared of x equals 1'],
   ['\\sin{a+b}', 'sine of, a plus b, end sine'],
   ['\\exp(x) \\cdot \\ln 2', 'exponential of open paren x close paren times natural log of 2'],
-  ['\\log_2 n', 'log sub 2 n'],
+  ['\\log_2 n', 'log base 2 of n'],
+  ['\\log_{10} (x + 1)', 'log base 10 of open paren x plus 1 close paren'],
+  ['\\log_{2a} x', 'log base, 2 a, end base, of x'],
+  ['\\sin_1 x', 'sine sub 1 x'],
   ['\\alpha + \\Delta\\theta \\ne \\pi', 'alpha plus capital delta theta is not equal to pi'],
   ['T = 2\\pi\\sqrt{\\frac{L}{g}}', 'capital T equals 2 pi square root of fraction capital L over g, end fraction, end root'],
   ['a ≤ b × c − d', 'a is less than or equal to b times c minus d'],
@@ -90,12 +93,12 @@ test('fallback speech names the problem and keeps the raw LaTeX', () => {
     'y equals unsupported math, shown as typed: \\foo{x}, end unsupported math plus 1',
   );
   assert.equal(speak(parseMath('', 'm1').root), 'empty math');
-  // An accent over more than one letter is a local fallback, with its own message.
+  // An accent over a compound part opens and closes, so the listener knows what it covers.
   const ab = parseMath('\\vec{AB} + 1', 'm1');
-  assert.equal(speak(ab.root), 'unsupported math, shown as typed: \\vec{AB}, end unsupported math plus 1');
-  assert.deepEqual(ab.issues.map((i) => [i.reason, i.message]), [
-    ['unknown-command', 'The command \\vec works on one letter, like \\vec{x}, so this part is shown as typed.'],
-  ]);
+  assert.equal(speak(ab.root), 'vector over, capital A capital B, end vector plus 1');
+  assert.deepEqual(ab.issues, []);
+  assert.equal(speak(parseMath('\\overline{x + y}', 'm1').root), 'bar over, x plus y, end bar');
+  assert.equal(speak(parseMath('\\bar{x}^2', 'm1').root), 'x bar squared');
 });
 
 test('treeItemName: plain-language part, then the speech', () => {

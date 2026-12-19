@@ -57,11 +57,26 @@ a { color: var(--link); text-underline-offset: 0.15em; }
 code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace; font-size: 0.95em; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 math { font-size: 1.15em; }
-.cp-dm { overflow-x: auto; padding: 0.5rem 0; margin: 0 0 1.25rem; }
+.cp-dm { padding: 0.5rem 0; }
+.cp-dm math { font-size: 1.3em; }
+/* One scroller holds the drawn equation and its outline; it contains focusable items, so it is keyboard-scrollable. */
+.cp-scroll { overflow-x: auto; margin: 0 0 1.25rem; }
 .cp-warn { color: var(--warn); font-weight: 600; }
 .cp-eq { margin: 0 0 1.5rem; }
 .cp-eq-cap { margin: 0; color: var(--muted); font-size: 0.95rem; font-weight: 600; }
-.cp-eq .cp-dm { margin: 0; }
+.cp-eq .cp-scroll { margin: 0; }
+.cp-help { color: var(--muted); font-size: 0.95rem; border-left: 4px solid var(--line); padding-left: 0.75rem; }
+
+/* MathTree outline (APG treeview). Collapsed groups hide only once the script runs; without it the whole outline shows. */
+.cp-tree, .cp-tree [role=group] { list-style: none; margin: 0; padding: 0; }
+.cp-tree [role=group] { margin-left: 0.45rem; padding-left: 1rem; border-left: 2px solid var(--line); }
+:root[data-cp-js=ready] .cp-tree [aria-expanded=false] > [role=group] { display: none; }
+.cp-tree [role=treeitem] { margin: 0.2rem 0; }
+.cp-tree [role=treeitem]:focus { outline: none; }
+.cp-ti { display: inline-block; padding: 0.1rem 0.4rem; border-radius: 4px; color: var(--muted); cursor: pointer; }
+.cp-tree [role=treeitem]:focus > .cp-ti { color: var(--fg); background: var(--mark); outline: 3px solid var(--focus); outline-offset: 1px; }
+.cp-hl { background: var(--mark); outline: 2px solid var(--focus); border-radius: 3px; }
+.cp-dm [data-cp-n] { cursor: pointer; }
 .cp-mw { font-weight: 400; }
 p.cp-mw { border-left: 4px solid var(--warn); padding-left: 0.75rem; margin: 0.5rem 0 0; }
 .cp-mw code { overflow-wrap: anywhere; }
@@ -96,5 +111,6 @@ merror { color: var(--warn); outline: 1px dashed var(--warn); }
   body { color: #000; background: #fff; font-size: 12pt; }
   main { max-width: none; padding: 0; }
   a { color: #000; }
-  .cp-dm { overflow: visible; }
+  .cp-scroll { overflow: visible; }
+  .cp-tree [role=group] { display: none; }
 }

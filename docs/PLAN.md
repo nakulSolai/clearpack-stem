@@ -471,6 +471,10 @@ Exactly one try/catch wraps the pipeline. On an internal error it returns a one-
 - Studio links in the `srcdoc` preview: when `location.protocol === 'about:'`, runtime handles
   `a[href^="#"]` clicks itself (scroll, focus, highlight). Downloaded packs keep zero-JS `:target`.
 - Studio DOM is built with `createElement`/`textContent` only (warning text contains user LaTeX).
+- Phase 2: `FnNode.sub` holds the base of `\log` only (`\log_2 x` reads "log base 2 of x"; child role `logBase`).
+  `AccentNode { accent: AccentName; base }` replaces folding accents into identifiers, so `\vec{AB}` and
+  `\overline{x+y}` are navigable (child role `accented`, part label "under the accent").
+- Phase 2: interior tree labels longer than 160 characters read as "part: kind"; the root always keeps the full reading.
 
 ## 6. Key decisions
 | Area | Chosen | Why | Rejected |

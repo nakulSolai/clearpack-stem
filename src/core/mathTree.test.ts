@@ -186,9 +186,20 @@ test('grammar details', () => {
   // functions take one factor, with an optional power
   const fn = clean('\\sin^2 x');
   assert.ok(fn.kind === 'fn' && fn.name === 'sin' && fn.sup?.kind === 'number' && fn.arg.kind === 'ident');
-  // \log_2 n: FnNode has no subscript slot, so it becomes a subscripted name times n
+  // \log_2 n: the base is the function's subscript; children are base, then input
   const log = clean('\\log_2 n');
-  assert.ok(log.kind === 'row' && log.children[0]?.kind === 'script');
+  assert.ok(log.kind === 'fn' && log.name === 'log' && log.sub?.kind === 'number' && log.sup === null && log.arg.kind === 'ident');
+  assert.deepEqual(childrenOf(log).map((c) => [c.id, c.role]), [['m1-0', 'logBase'], ['m1-1', 'argument']]);
+  // \log_2^3 x keeps base and power; a second base is an error
+  const logPow = clean('\\log_2^3 x');
+  assert.ok(logPow.kind === 'fn' && logPow.sub !== null && logPow.sup !== null);
+  assert.equal(parseMath('\\log_2_3 x', 'm1').root.kind, 'fallback');
+  // accents cover any part and are a navigable node with one child
+  const vec = clean('\\vec{AB}');
+  assert.ok(vec.kind === 'accent' && vec.accent === 'vec' && vec.base.kind === 'row');
+  assert.deepEqual(childrenOf(vec).map((c) => c.role), ['accented']);
+  const over = clean('\\overline{z}');
+  assert.ok(over.kind === 'accent' && over.accent === 'bar');
   // x^-1 reads as x^{-1}
   const inv = at(clean('x^-1'), 'm1-1');
   assert.ok(inv.kind === 'sign' && inv.sign === '-');
@@ -271,7 +282,6 @@ test('local fallbacks keep the rest of the tree navigable', () => {
     ['y = \\foo{x} + 1', 'unknown-command', '\\foo{x}'],
     ['x = \\begin{matrix} a & b \\\\ c & d \\end{matrix} + 1', 'unsupported-environment', '\\begin{matrix} a & b \\\\ c & d \\end{matrix}'],
     ['x + \\overset{a}{b} = 2', 'unknown-command', '\\overset{a}{b}'],
-    ['x + \\vec{AB} = 2', 'unknown-command', '\\vec{AB}'],
   ] as const) {
     const { root, issues } = parseMath(src, 'm4');
     assert.deepEqual(validateMathTree(root, 'm4'), []);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { MathExpression } from './types.ts';
 import { buildPack } from './pack.ts';
 import { renderMathML } from './mathml.ts';
-import { renderEquation, renderInlineMath, renderMain, renderSentence } from './render.ts';
+import { renderEquation, renderInlineMath, renderMain, renderSentence, TREE_LABEL_MAX } from './render.ts';
 import { scanPack } from './packScan.ts';
 import { walkMath } from './mathTree.ts';
 
@@ -60,20 +60,49 @@ test('inline math: aria-hidden MathML plus one spoken reading', () => {
     + '<mo data-cp-n="m1-1">=</mo><mn data-cp-n="m1-2">4</mn></mrow></math><span class="cp-sr">x squared equals 4</span></span>');
 });
 
-test('the spec equation: caption, hidden MathML, speech text, no warning', () => {
+test('the spec equation: hidden caption + MathML, then the keyboard tree outline, no warning', () => {
   const m = firstMath(SPEC);
   const html = renderEquation(m, 1);
-  assert.ok(html.startsWith('<div class="cp-eq" role="group" aria-labelledby="m1-cap"><p class="cp-eq-cap" id="m1-cap">Equation 1</p>'
-    + '<div class="cp-dm"><math display="block" aria-hidden="true"><mrow data-cp-n="m1">'));
+  assert.ok(html.startsWith('<div class="cp-eq"><p class="cp-eq-cap" id="m1-cap" aria-hidden="true">Equation 1</p>'
+    + '<div class="cp-scroll"><div class="cp-dm"><math display="block" aria-hidden="true"><mrow data-cp-n="m1">'), html.slice(0, 300));
   assert.ok(html.includes('<mfrac data-cp-n="m1-2">'));
   assert.ok(html.includes('<msqrt data-cp-n="m1-2-0-2">'));
-  assert.ok(html.includes(`<p class="cp-sr">${SPEC_SPEECH}</p></div>`));
+  // the tree is named by the caption; the root item is the one tab stop and reads the whole equation
+  assert.ok(html.includes(`<ul class="cp-tree" role="tree" aria-labelledby="m1-cap"><li role="treeitem" id="m1" tabindex="0" aria-labelledby="m1-l" data-cp-p="equation" aria-expanded="false"><span class="cp-ti" id="m1-l">${SPEC_SPEECH}</span><ul role="group">`), html);
+  assert.equal(html.split('tabindex="0"').length - 1, 1);
+  assert.ok(html.includes('<li role="treeitem" id="m1-2-0" tabindex="-1" aria-labelledby="m1-2-0-l" data-cp-p="numerator" aria-expanded="false"><span class="cp-ti" id="m1-2-0-l">numerator: negative b plus square root of b squared minus 4 a c, end root</span>'));
+  // a leaf has no aria-expanded
+  assert.ok(html.includes('<li role="treeitem" id="m1-2-0-1" tabindex="-1" aria-labelledby="m1-2-0-1-l" data-cp-p="plus"><span class="cp-ti" id="m1-2-0-1-l">plus</span></li>'));
   assert.ok(!html.includes('cp-warn'));
-  // Every node in the tree is drawn by exactly one element.
+  assert.ok(!html.includes('cp-sr'), 'the tree root replaces the hidden reading');
+  // Every node is drawn by exactly one MathML element and listed by exactly one treeitem.
   const ids: string[] = [];
   walkMath(m.root, (n) => { ids.push(n.id); });
-  for (const id of ids) assert.equal(html.split(`data-cp-n="${id}"`).length - 1, 1, id);
+  for (const id of ids) {
+    assert.equal(html.split(`data-cp-n="${id}"`).length - 1, 1, id);
+    assert.equal(html.split(`role="treeitem" id="${id}"`).length - 1, 1, id);
+  }
   assert.deepEqual(scanMain(html), []);
+});
+
+test('long interior labels shorten to part and kind; the root keeps the full reading', () => {
+  const long = '\\frac{' + Array.from({ length: 12 }, (_, i) => `x_{${i + 1}}`).join(' + ') + '}{2}';
+  const m = firstMath(`$$${long}$$`);
+  const html = renderEquation(m, 1);
+  assert.ok(html.includes('<span class="cp-ti" id="m1-0-l">numerator: sum of 12 terms</span>'), html);
+  assert.ok(html.includes(`<span class="cp-ti" id="m1-l">${m.speech}</span>`));
+  assert.ok(m.speech.length > TREE_LABEL_MAX);
+});
+
+test('the keyboard help note appears once, before the first explorable equation', () => {
+  const html = main('Intro.\n\n$$\\frac{a+b$$\n\n$$x = 1$$\n\n$$y = 2$$', 'T');
+  assert.equal(html.split('id="cp-help-math"').length - 1, 1);
+  // not before the broken equation (it has no tree), but right before the first working one
+  const broken = html.indexOf('Typed as: <code>\\frac{a+b</code>');
+  assert.ok(broken > 0, 'the broken equation is in the page');
+  assert.ok(html.indexOf('cp-help-math') > broken);
+  assert.ok(html.indexOf('cp-help-math') < html.indexOf('role="tree"'));
+  assert.equal(main('No math here.', 'T').includes('cp-help-math'), false);
 });
 
 test('MathML covers every node kind with well-formed elements', () => {
@@ -89,8 +118,9 @@ test('MathML covers every node kind with well-formed elements', () => {
     ['-x', '<mo form="prefix">\u2212</mo>'],
     ['\\text{ a b }', '<mtext data-cp-n="m1">\u00a0a b\u00a0</mtext>'],
     ['\\frac{a+b', '<merror data-cp-n="m1"><mtext>\\frac{a+b</mtext></merror>'],
-    ['\\vec{F}', '<mover accent="true" data-cp-n="m1"><mi>F</mi><mo>\u2192</mo></mover>'],
-    ['\\bar{x}', '<mover accent="true" data-cp-n="m1"><mi>x</mi><mo>\u00AF</mo></mover>'],
+    ['\\vec{F}', '<mover accent="true" data-cp-n="m1"><mi data-cp-n="m1-0">F</mi><mo>\u2192</mo></mover>'],
+    ['\\bar{x}', '<mover accent="true" data-cp-n="m1"><mi data-cp-n="m1-0">x</mi><mo>\u00AF</mo></mover>'],
+    ['\\log_2 x', '<msub><mi>log</mi><mn data-cp-n="m1-0">2</mn></msub><mo>\u2061</mo>'],
     ['0^+', '<msup data-cp-n="m1"><mn data-cp-n="m1-0">0</mn><mo data-cp-n="m1-1">+</mo></msup>'],
   ];
   for (const [src, expected] of cases) {
@@ -103,15 +133,29 @@ test('MathML covers every node kind with well-formed elements', () => {
 test('broken math shows a visible plain-language warning with the typed LaTeX, escaped', () => {
   const m = firstMath('$$\\frac{a<b$$');
   const html = renderEquation(m, 2);
-  assert.ok(html.includes('<p class="cp-eq-cap" id="m1-cap">Equation 2</p>'));
+  assert.ok(html.includes('<p class="cp-eq-cap">Equation 2</p>'), 'a broken equation has no tree, so its caption is plain text');
+  assert.ok(!html.includes('role="tree"'));
   assert.ok(html.includes('<merror data-cp-n="m1"><mtext>\\frac{a&lt;b</mtext></merror>'));
   assert.ok(/<p class="cp-warn cp-mw">Math warning: [^<]+ Typed as: <code>\\frac\{a&lt;b<\/code><\/p><\/div>$/.test(html), html);
   const inline = main('Bad $\\foo{x}$ here.', 'T');
   assert.ok(inline.includes('</math></span> <span class="cp-warn cp-mw">Math warning: The command \\foo is not supported yet'));
 });
 
-/** Text a screen reader reaches: drops aria-hidden subtrees (MathML, hidden code), then all tags. */
-const spokenText = (html: string): string => html
+/** Drops each collapsed <ul role="group"> subtree (display:none until its parent is expanded). */
+function dropCollapsedGroups(html: string): string {
+  let out = '';
+  let depth = 0;
+  for (const piece of html.split(/(<ul role="group">|<\/ul>)/)) {
+    if (piece === '<ul role="group">') depth++;
+    else if (piece === '</ul>' && depth > 0) depth--;
+    else if (depth === 0) out += piece;
+  }
+  return out;
+}
+
+/** Text a screen reader reaches on load: drops collapsed tree groups and aria-hidden subtrees, then all tags. */
+const spokenText = (html: string): string => dropCollapsedGroups(html)
+  .replace(/<p[^>]*aria-hidden="true">[\s\S]*?<\/p>/g, ' ')
   .replace(/<math[^>]*aria-hidden="true">[\s\S]*?<\/math>/g, ' ')
   .replace(/<code aria-hidden="true">[\s\S]*?<\/code>/g, ' ')
   .replace(/<[^>]+>/g, ' ')
@@ -128,7 +172,7 @@ test('broken math reads its typed LaTeX exactly once', () => {
   assert.equal(count(spokenText(inline), '\\foo{x}'), 1);
   // Local fallback: the reading keeps the rest of the tree, so the warning's copy is hidden instead.
   const local = renderEquation(firstMath('$$y = \\foo{x} + 1$$'), 1);
-  assert.ok(local.includes('<p class="cp-sr">y equals unsupported math, shown as typed: \\foo{x}, end unsupported math plus 1</p>'));
+  assert.ok(local.includes('<span class="cp-ti" id="m1-l">y equals unsupported math, shown as typed: \\foo{x}, end unsupported math plus 1</span>'));
   assert.ok(local.includes('Typed as: <code aria-hidden="true">y = \\foo{x} + 1</code>'));
   assert.equal(count(spokenText(local), '\\foo{x}'), 1);
   const localInline = main('See $a + \\foo{b}$ now.', 'T');

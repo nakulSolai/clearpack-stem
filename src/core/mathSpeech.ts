@@ -4,7 +4,7 @@
  * Names never contain positions ("2 of 3"): the screen reader reads aria-posinset/setsize itself.
  */
 import type { FallbackNode, GroupDelim, MathNode, MathRole, PartLabel, RowNode } from './types.ts';
-import { BIGOP_SPEECH, FN_SPEECH, SIGN_SPEECH } from './mathCommands.ts';
+import { ACCENTS, BIGOP_SPEECH, FN_SPEECH, SIGN_SPEECH } from './mathCommands.ts';
 
 const isLeaf = (n: MathNode): boolean => n.kind === 'number' || n.kind === 'ident' || n.kind === 'symbol' || n.kind === 'text';
 /** Parts that need their own end marker when they sit inside a power base or a function input. */
@@ -56,7 +56,8 @@ function say(n: MathNode): string {
     }
     case 'fn': {
       const name = FN_SPEECH[n.name];
-      const head = `${name}${n.sup ? powerSpeech(n.sup) : ''} of`;
+      const base = !n.sub ? '' : isLeaf(n.sub) ? ` base ${say(n.sub)}` : ` base, ${say(n.sub)}, end base,`;
+      const head = `${name}${base}${n.sup ? powerSpeech(n.sup) : ''} of`;
       return isLoose(n.arg) ? `${head}, ${say(n.arg)}, end ${name}` : `${head} ${say(n.arg)}`;
     }
     case 'bigop': {
@@ -72,6 +73,11 @@ function say(n: MathNode): string {
       if (n.body) s += ` of ${say(n.body)}`;
       if (n.differential) s += ` d ${n.differential.spoken}`;
       return s === name ? name : `${s}, end ${name}`;
+    }
+    case 'accent': {
+      const a = ACCENTS[n.accent];
+      if (!isLeaf(n.base)) return `${a.word} over, ${say(n.base)}, end ${a.word}`;
+      return a.before ? `${a.word} ${say(n.base)}` : `${say(n.base)} ${a.word}`;
     }
     case 'fallback': {
       const raw = clean(n.raw);
@@ -116,6 +122,7 @@ export function kindLabel(node: MathNode): string {
       case 'sign': return SIGN_SPEECH[node.sign];
       case 'group': return node.delim === 'paren' ? 'parentheses' : node.delim === 'bracket' ? 'brackets' : 'braces';
       case 'fn': return FN_SPEECH[node.name];
+      case 'accent': return ACCENTS[node.accent].word;
       case 'fallback': return fallbackLabel(node);
       default: return say(node);
     }
@@ -129,6 +136,7 @@ const PART: Readonly<Record<MathRole, PartLabel>> = {
   index: 'root index', base: 'base', subscript: 'subscript', superscript: 'exponent',
   lowerLimit: 'lower limit', upperLimit: 'upper limit', body: 'body', differential: 'variable of integration',
   argument: 'function input', content: 'inside the brackets',
+  logBase: 'log base', accented: 'under the accent',
   operand: '', term: '', factor: '', side: '', operator: '',
 };
 
@@ -144,4 +152,9 @@ export function treeItemName(node: MathNode, parent: MathNode | null): string {
   const part = partLabel(node, parent);
   const spoken = speak(node);
   return part ? `${part}: ${spoken}` : spoken;
+}
+
+/** Short word for the Path readout (data-cp-p): the part name when there is one, else the kind word. */
+export function partWord(node: MathNode, parent: MathNode | null): string {
+  return partLabel(node, parent) || kindLabel(node);
 }

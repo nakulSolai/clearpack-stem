@@ -3,7 +3,7 @@
  * Every lookup keyed by user text goes through a Map, so input such as "constructor" never reaches
  * Object.prototype.
  */
-import type { BigOpName, FnName, MathTokenKind, OpClass, SignSymbol } from './types.ts';
+import type { AccentName, BigOpName, FnName, MathTokenKind, OpClass, SignSymbol } from './types.ts';
 
 export interface OpInfo { readonly op: OpClass; readonly text: string; readonly spoken: string }
 
@@ -16,19 +16,21 @@ export type CommandInfo =
   | { readonly role: 'ident'; readonly text: string; readonly spoken: string }
   | { readonly role: 'symbol'; readonly text: string; readonly spoken: string }
   | { readonly role: 'op'; readonly op: OpClass; readonly text: string; readonly spoken: string }
-  | AccentInfo                   // \vec{F}, \bar{x}: an accented identifier
+  | { readonly role: 'accent'; readonly accent: AccentName }   // \vec{F}, \overline{x+y}: AccentNode
   | { readonly role: 'text' }    // \text{...}: inner content kept verbatim
   | { readonly role: 'env' }     // \begin{name}...\end{name}: one opaque token
   | { readonly role: 'space' };  // spacing, sizing and font commands: dropped, so \mathbf{F} reads as {F}
 
-/**
- * An accent over one identifier. The parser folds it into the IdentNode: `mark` (a combining character)
- * is appended to the identifier's text, and mathml.ts draws it back as <mover> with `over` on top.
- * No `text` field, so accents never become Unicode aliases.
- */
-export interface AccentInfo {
-  readonly role: 'accent'; readonly mark: string; readonly over: string; readonly word: string; readonly before: boolean;
-}
+/** How an accent is drawn (`over`, the glyph MathML puts on top) and read (`before`: "vector F" vs "x bar"). */
+export interface AccentInfo { readonly over: string; readonly word: string; readonly before: boolean }
+export const ACCENTS: Readonly<Record<AccentName, AccentInfo>> = {
+  vec: { over: '\u2192', word: 'vector', before: true },
+  bar: { over: '\u00AF', word: 'bar', before: false },
+  hat: { over: '^', word: 'hat', before: false },
+  tilde: { over: '~', word: 'tilde', before: false },
+  dot: { over: '\u02D9', word: 'dot', before: false },
+  ddot: { over: '\u00A8', word: 'double dot', before: false },
+};
 
 export const FN_SPEECH: Readonly<Record<FnName, string>> = {
   sin: 'sine', cos: 'cosine', tan: 'tangent', sec: 'secant', csc: 'cosecant', cot: 'cotangent',
@@ -105,14 +107,13 @@ sym('$', '$', 'dollar');
 sym('#', '#', 'number sign');
 sym('&', '&', 'and');
 sym('_', '_', 'underscore');
-const accent = (names: string, mark: string, over: string, word: string, before = false): void =>
-  add(names, { role: 'accent', mark, over, word, before });
-accent('vec', '\u20D7', '\u2192', 'vector', true);
-accent('bar overline', '\u0305', '\u00AF', 'bar');
-accent('hat widehat', '\u0302', '^', 'hat');
-accent('tilde widetilde', '\u0303', '~', 'tilde');
-accent('dot', '\u0307', '\u02D9', 'dot');
-accent('ddot', '\u0308', '\u00A8', 'double dot');
+const accent = (names: string, name: AccentName): void => add(names, { role: 'accent', accent: name });
+accent('vec', 'vec');
+accent('bar overline', 'bar');
+accent('hat widehat', 'hat');
+accent('tilde widetilde', 'tilde');
+accent('dot', 'dot');
+accent('ddot', 'ddot');
 add('text textrm textit textbf mathrm operatorname mbox', { role: 'text' });
 add('begin', { role: 'env' });
 add(', ; : ! quad qquad left right displaystyle textstyle big Big bigg Bigg bigl bigr Bigl Bigr mathbf mathit mathsf mathbb mathcal boldsymbol', { role: 'space' });
@@ -136,10 +137,6 @@ export const SYMBOL_SPEECH: ReadonlyMap<string, string> = new Map([
   ['″', 'double prime'], ['#', 'number sign'], ['$', 'dollar'], ['&', 'and'],
 ]);
 
-/** Combining mark of an accented identifier -> the glyph MathML draws over its base. */
-export const ACCENT_OVER: ReadonlyMap<string, string> = new Map(
-  entries.flatMap(([, info]) => (info.role === 'accent' ? [[info.mark, info.over] as const] : [])),
-);
 
 export interface AliasToken { readonly kind: MathTokenKind; readonly text: string }
 
