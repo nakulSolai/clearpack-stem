@@ -9,6 +9,7 @@ import * as esbuild from 'esbuild';
 import type { BudgetPart, CompileResult, PackWarning, SizeStats, ViewerAssets, WarningCode } from '../src/core/types.ts';
 import type { ScanReport } from '../src/core/packScan.ts';
 import { exportPack } from '../src/core/compiler.ts';
+import { allSentences, buildPack } from '../src/core/pack.ts';
 import { scanPack } from '../src/core/packScan.ts';
 import { INJECTION_CASES, MALFORMED_CASES } from '../src/core/testdata.ts';
 import { buildViewerAssets, sha256Base64 } from './assets.ts';
@@ -18,7 +19,10 @@ import type { BuiltPack } from './packs.ts';
 export interface CheckFailure { readonly check: string; readonly subject: string; readonly detail: string }
 export interface VerifyReport {
   readonly ok: boolean;
-  readonly samples: readonly { readonly name: string; readonly size: SizeStats; readonly scan: ScanReport; readonly warnings: readonly PackWarning[]; readonly deterministic: boolean }[];
+  readonly samples: readonly {
+    readonly name: string; readonly size: SizeStats; readonly scan: ScanReport; readonly warnings: readonly PackWarning[]; readonly deterministic: boolean;
+    readonly prompt: { readonly actions: number; readonly constraints: number; readonly deadlines: number; readonly steps: number; readonly glossaryTerms: number; readonly glossaryHits: number };
+  }[];
   readonly corpus: readonly { readonly name: string; readonly threw: boolean; readonly ms: number; readonly warningCodes: readonly WarningCode[] }[];
   readonly failures: readonly CheckFailure[];
   readonly toolchain: { readonly node: string; readonly esbuild: string; readonly typescript: string };
@@ -63,6 +67,11 @@ function printSummary(report: VerifyReport, budgetNotes: readonly string[]): voi
   for (const r of rows) console.log(line(r));
   const slowest = report.corpus.reduce((m, c) => Math.max(m, c.ms), 0);
   console.log(`\ncorpus: ${report.corpus.filter((c) => !c.threw).length}/${report.corpus.length} compiled without throwing; slowest ${slowest} ms (limit ${MAX_MS} ms)`);
+  console.log('\nPromptClear + glossary (every step links to a sentence anchor in its pack):');
+  for (const s of report.samples) {
+    const p = s.prompt;
+    console.log(`  ${s.name.padEnd(14)} ${p.steps} steps: ${p.actions} do, ${p.constraints} rule, ${p.deadlines} due  ·  ${p.glossaryTerms} glossary terms, ${p.glossaryHits} uses`);
+  }
   if (budgetNotes.length > 0) {
     console.log('\nbudget warnings (not failures):');
     for (const n of budgetNotes) console.log(`  ${n}`);
@@ -111,7 +120,20 @@ async function verify(): Promise<number> {
     for (const part of size.overBudgetParts) {
       if (part !== 'total') budgetNotes.push(`${p.name}: ${part} is ${fmt(partBytes[part])} B, over its ${fmt(size.budget[part])} B budget`);
     }
-    return { name: p.name, size, scan: report, warnings, deterministic };
+    // Every checklist step and item must point at a sentence that exists and has its anchor in the HTML.
+    const doc = buildPack(p.markdown);
+    const sentenceIds = new Set(allSentences(doc).map((x) => x.id));
+    for (const st of doc.prompt.steps) {
+      if (!sentenceIds.has(st.sentenceId) || !html.includes(`id="${st.sentenceId}"`)) fail('prompt-links', p.name, `step ${st.id} points at missing sentence ${st.sentenceId}`);
+    }
+    for (const it of doc.prompt.items) {
+      if (!doc.prompt.steps.some((st) => st.itemIds.includes(it.id) && st.sentenceId === it.sentenceId)) fail('prompt-links', p.name, `item ${it.id} has no step`);
+    }
+    const prompt = {
+      actions: doc.stats.actions, constraints: doc.stats.constraints, deadlines: doc.stats.deadlines,
+      steps: doc.prompt.steps.length, glossaryTerms: doc.stats.glossaryTerms, glossaryHits: doc.stats.glossaryHits,
+    };
+    return { name: p.name, size, scan: report, warnings, deterministic, prompt };
   });
 
   const corpusCases = [

@@ -475,6 +475,15 @@ Exactly one try/catch wraps the pipeline. On an internal error it returns a one-
   `AccentNode { accent: AccentName; base }` replaces folding accents into identifiers, so `\vec{AB}` and
   `\overline{x+y}` are navigable (child role `accented`, part label "under the accent").
 - Phase 2: interior tree labels longer than 160 characters read as "part: kind"; the root always keeps the full reading.
+- Phase 3 (PromptClear): `CueKind` adds `'question'` (a question inside a list is an exercise to answer).
+  `analyzePrompt` takes an optional 4th argument `contextOf(s) => { heading, listItem }`; headings are never analyzed.
+  `deadlinePhrases(cues)` is exported and is the anchor gate: an anchor ("by", "before", "within", "until", "after",
+  "due", or a self-anchored "one week after") followed within 4 characters by a real timing cue (weekday, date, time,
+  relative time, course event; "the deadline" alone does not count), in a sentence about the reader's work (an action
+  or penalty cue, or a "due"/"deadline" anchor). `PromptItem.when` is each gated phrase verbatim, joined by " · ".
+- Phase 3 (glossary): terms become `TermRun`s only when the whole term lies inside one text run; headings are skipped
+  unless `glossaryInHeadings`. The lexicon holds all 75 terms (none cut).
+- Phase 3 (evaluation): labels and protocol in docs/LABELING.md; the frozen held-out result in docs/PROMPT_EVAL.md.
 
 ## 6. Key decisions
 | Area | Chosen | Why | Rejected |

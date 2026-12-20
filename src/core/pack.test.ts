@@ -195,3 +195,22 @@ test('a 200 KB input builds in well under a second', () => {
   assert.ok(ms < 1000, `${Math.round(ms)} ms`);
   assert.ok(doc.math.length > 4000);
 });
+
+test('glossary: terms become TermRuns, hits are numbered, the first of each entry is marked', () => {
+  const doc = buildPack('# Limits and the derivative\n\nThe derivative is a limit. A second limit, then a **definite integral**.\n');
+  assert.deepEqual(doc.glossaryHits.map((h) => `${h.id}:${h.entryId}:${h.sentenceId}:${h.first}`),
+    ['g1:derivative:s2:true', 'g2:limit:s2:true', 'g3:limit:s3:false', 'g4:definite-integral:s3:true'], 'headings are skipped by default');
+  assert.deepEqual(doc.glossary.map((g) => [g.entryId, g.hitIds.join(',')]), [['derivative', 'g1'], ['limit', 'g2,g3'], ['definite-integral', 'g4']]);
+  const s3 = allSentences(doc)[2] as Sentence;
+  assert.deepEqual(s3.runs.map((r) => `${r.kind}:${r.kind === 'math' ? '' : r.text}${r.kind === 'term' ? `:${r.hitId}` : ''}${r.strong ? ':b' : ''}`),
+    ['text:A second ', 'term:limit:g3', 'text:, then a ', 'term:definite integral:g4:b', 'text:.']);
+  assert.equal(textOf(s3), s3.plain, 'splitting runs never changes the text');
+  assert.deepEqual([doc.stats.glossaryHits, doc.stats.glossaryTerms], [4, 3]);
+});
+
+test('glossary: headings opt in; a term split by emphasis or math is left alone; a custom lexicon replaces the default', () => {
+  assert.equal(buildPack('# The derivative\n', { glossaryInHeadings: true }).glossaryHits.length, 1);
+  assert.equal(buildPack('A *definite* integral and a definite $x$ integral.\n').glossaryHits.length, 0);
+  const custom = buildPack('A flux and a limit.\n', { lexicon: [{ id: 'flux', term: 'flux', variants: [], definition: 'Flow per area.', domain: 'physics' }] });
+  assert.deepEqual(custom.glossary.map((g) => [g.term, g.definition]), [['flux', 'Flow per area.']]);
+});

@@ -1,0 +1,19 @@
+{
+  "sample": "heldout_prompt.md",
+  "split": "held-out",
+  "labeledBy": "Project owner; transcribed verbatim from the owner's message (2026-12-19). Never used to tune rules.",
+  "guide": "docs/LABELING.md",
+  "sentences": [
+    { "quote": "Lab 2: Plain TeX, LaTeX, and Semantic Math Formatting", "labels": [] },
+    { "quote": "Donald Knuth created TeX in 1978", "labels": [], "note": "year distractor" },
+    { "quote": "In Tuesday's workshop at 2:00 p.m.", "labels": [], "note": "past weekday/time distractor" },
+    { "quote": "For this lab, write a short technical note", "labels": ["action", "constraint"] },
+    { "quote": "Include a formatted display derivation", "labels": ["action", "constraint"] },
+    { "quote": "Make sure your preamble loads no third-party", "labels": ["action", "constraint"] },
+    { "quote": "Compile the document with zero fatal errors", "labels": ["action", "constraint", "deadline"], "when": "before Thursday at 11:59 p.m." },
+    { "quote": "Submissions turned in after the cutoff", "labels": ["constraint", "deadline"], "when": "once Saturday at 5:00 p.m. passes" },
+    { "quote": "Collaboration is limited to debugging compiler errors", "labels": ["constraint"] },
+    { "quote": "Optional drop-in LaTeX troubleshooting runs Wednesday", "labels": [], "note": "optional office-hours distractor" },
+    { "quote": "Synthetic held-out sample for ClearPack STEM evaluation", "labels": [] }
+  ]
+}

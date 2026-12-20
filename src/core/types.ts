@@ -134,7 +134,8 @@ export interface GlossaryUse { readonly entryId: string; readonly term: string; 
 
 // ── PromptClear ──
 export type PromptCategory = 'action' | 'constraint' | 'deadline';
-export type CueKind = 'imperative' | 'obligation-verb'
+/** 'question' (amendment, Phase 3): a question inside a list is an exercise to answer. */
+export type CueKind = 'imperative' | 'obligation-verb' | 'question'
   | 'obligation' | 'prohibition' | 'quantity' | 'format' | 'citation' | 'presentation' | 'penalty' | 'collaboration'
   | 'anchor' | 'date' | 'weekday' | 'time' | 'relative' | 'event';
 export interface CueRule { readonly id: string; readonly category: PromptCategory; readonly kind: CueKind; readonly pattern: RegExp }  // g flag; never in PackDocument
@@ -145,7 +146,7 @@ export interface PromptItem {
   readonly sentenceId: SentenceId;        // source link; always present
   readonly text: string;                  // display form (math replaced by its speech)
   readonly cues: readonly Cue[];          // evidence, >= 1
-  readonly when: string | null;           // deadline only: matched phrases verbatim ("Friday · 11:59 p.m."); no date math
+  readonly when: string | null;           // deadline only: each gated phrase verbatim, joined by " · " ("by Friday at 11:59 p.m."); no date math
 }
 /** One checklist row per source sentence with >= 1 item, in document order. */
 export interface PromptStep {

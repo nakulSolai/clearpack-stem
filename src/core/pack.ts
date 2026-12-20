@@ -1,20 +1,24 @@
 /**
  * buildPack: Markdown + LaTeX -> PackDocument (PLAN §5 "buildPack pipeline"). Total, pure, deterministic.
- * Phase 1 skips the glossary and PromptClear (empty hits, glossary and prompt analysis).
+ * Glossary terms become TermRuns inside sentence runs; PromptClear runs over every non-heading sentence.
  */
 import type {
-  Block, BlockId, InlineRun, ListItem, MathExpression, MathId, MdBlock, MdRun, PackDocument, PackOptions,
-  PackStats, PackWarning, RawMath, Sentence, SentenceId, SourceSpan,
+  Block, BlockId, GlossaryHit, GlossaryHitId, GlossaryUse, InlineRun, LexiconEntry, LexiconMatcher, ListItem, MathExpression,
+  MathId, MdBlock, MdRun, PackDocument, PackOptions, PackStats, PackWarning, PromptAnalysis, RawMath, Sentence, SentenceId, SourceSpan,
 } from './types.ts';
 import { MATH_PLACEHOLDER, countWords, lineOf, normalizeSource, packHash, utf8ByteLength } from './text.ts';
 import { parseMarkdown } from './markdown.ts';
 import { parseMath, walkMath } from './mathTree.ts';
 import { speak } from './mathSpeech.ts';
 import { splitSentences } from './segment.ts';
+import { LEXICON, compileLexicon, findTerms } from './lexicon.ts';
+import { CUE_RULES, analyzePrompt } from './promptClear.ts';
 
 const DEFAULT_MAX_CHARS = 200_000;
 const DEFAULT_TITLE = 'Study Pack';
 const MAX_LABEL = 200;
+const DEFAULT_MATCHER = compileLexicon(LEXICON);
+const EMPTY_PROMPT: PromptAnalysis = { items: [], steps: [] };
 const MSG_INTERNAL = 'ClearPack hit an internal error while reading this text, so it is shown as one plain paragraph.';
 
 /** One run placed in the analysis string `plain` of its block. */
@@ -25,6 +29,10 @@ interface Build {
   readonly text: string;
   readonly math: MathExpression[];
   readonly warnings: PackWarning[];
+  readonly matcher: LexiconMatcher;
+  readonly hits: GlossaryHit[];
+  readonly seen: Set<string>;
+  readonly glossaryInHeadings: boolean;
   blockCount: number;
   sentenceCount: number;
 }
@@ -66,7 +74,7 @@ function toSource(placed: readonly Placed[], from: number, k: number, side: 'sta
 }
 
 /** Splits one block's runs into sentences; runs are cut at sentence edges. */
-function sentencesOf(b: Build, blockId: BlockId, runs: readonly MdRun[]): Sentence[] {
+function sentencesOf(b: Build, blockId: BlockId, runs: readonly MdRun[], glossary = true): Sentence[] {
   const placed: Placed[] = [];
   let plain = '';
   for (const run of runs) {
@@ -92,15 +100,50 @@ function sentencesOf(b: Build, blockId: BlockId, runs: readonly MdRun[]): Senten
     b.sentenceCount++;
     const id: SentenceId = `s${b.sentenceCount}`;
     const source: SourceSpan = { start: toSource(placed, cursor, span.start, 'start'), end: toSource(placed, cursor, span.end, 'end') };
-    return { id, blockId, span: source, plain: plain.slice(span.start, span.end), runs: out };
+    const text = plain.slice(span.start, span.end);
+    return { id, blockId, span: source, plain: text, runs: glossary ? applyTerms(b, id, text, out) : out };
   });
+}
+
+/**
+ * Splits text runs at glossary matches. A match must lie inside one text run (a term split by emphasis or
+ * math is left alone). Hits are numbered in document order; the first hit of each entry has first: true.
+ */
+function applyTerms(b: Build, sentenceId: SentenceId, plain: string, runs: readonly InlineRun[]): InlineRun[] {
+  const terms = findTerms(plain, b.matcher);
+  if (terms.length === 0) return [...runs];
+  const out: InlineRun[] = [];
+  let pos = 0;
+  let t = 0;
+  for (const run of runs) {
+    const from = pos;
+    const to = pos + (run.kind === 'math' ? 1 : run.text.length);
+    pos = to;
+    if (run.kind !== 'text') { out.push(run); continue; }
+    let cursor = from;
+    while (t < terms.length) {
+      const m = terms[t];
+      if (m === undefined || m.end > to) break;
+      t++;
+      if (m.start < from) continue;
+      if (m.start > cursor) out.push({ ...run, text: run.text.slice(cursor - from, m.start - from) });
+      const first = !b.seen.has(m.entryId);
+      if (first) b.seen.add(m.entryId);
+      const hitId: GlossaryHitId = `g${b.hits.length + 1}`;
+      b.hits.push({ id: hitId, entryId: m.entryId, sentenceId, start: m.start, end: m.end, text: m.text, first });
+      out.push({ kind: 'term', text: run.text.slice(m.start - from, m.end - from), entryId: m.entryId, hitId, first, strong: run.strong, em: run.em });
+      cursor = m.end;
+    }
+    if (cursor < to) out.push({ ...run, text: run.text.slice(cursor - from) });
+  }
+  return out;
 }
 
 function toBlock(b: Build, md: MdBlock): Block {
   switch (md.kind) {
     case 'heading': {
       const id = nextBlockId(b);
-      return { kind: 'heading', id, span: md.span, level: md.level, sentences: sentencesOf(b, id, md.runs) };
+      return { kind: 'heading', id, span: md.span, level: md.level, sentences: sentencesOf(b, id, md.runs, b.glossaryInHeadings) };
     }
     case 'paragraph': {
       const id = nextBlockId(b);
@@ -132,7 +175,9 @@ function sentencesOfBlocks(blocks: readonly Block[]): Sentence[] {
   return out;
 }
 
-function statsOf(source: string, blocks: readonly Block[], math: readonly MathExpression[], warnings: number): PackStats {
+function statsOf(source: string, blocks: readonly Block[], math: readonly MathExpression[], warnings: number,
+  hits: readonly GlossaryHit[], glossary: readonly GlossaryUse[], prompt: PromptAnalysis): PackStats {
+  const count = (c: string): number => prompt.items.filter((i) => i.category === c).length;
   const sentences = sentencesOfBlocks(blocks);
   return {
     sourceChars: source.length, sourceBytes: utf8ByteLength(source),
@@ -140,7 +185,8 @@ function statsOf(source: string, blocks: readonly Block[], math: readonly MathEx
     words: sentences.reduce((n, s) => n + countWords(s.plain), 0),
     math: math.length, mathDisplay: math.filter((m) => m.display).length,
     mathNodes: math.reduce((n, m) => n + m.nodeCount, 0), mathWithIssues: math.filter((m) => m.issues.length > 0).length,
-    glossaryHits: 0, glossaryTerms: 0, actions: 0, constraints: 0, deadlines: 0, warnings,
+    glossaryHits: hits.length, glossaryTerms: glossary.length,
+    actions: count('action'), constraints: count('constraint'), deadlines: count('deadline'), warnings,
   };
 }
 
@@ -165,7 +211,11 @@ export function buildPack(markdown: string, options?: PackOptions): PackDocument
     text = normalized.text;
 
     const md = parseMarkdown(text);
-    const b: Build = { text, math: [], warnings: [], blockCount: 0, sentenceCount: 0 };
+    const matcher = Array.isArray(opts.lexicon) ? compileLexicon(opts.lexicon) : DEFAULT_MATCHER;
+    const b: Build = {
+      text, math: [], warnings: [], matcher, hits: [], seen: new Set(), glossaryInHeadings: opts.glossaryInHeadings === true,
+      blockCount: 0, sentenceCount: 0,
+    };
     const blocks = md.blocks.map((block) => toBlock(b, block));
     const warnings = [...md.warnings, ...b.warnings].sort(bySpan);
     if (normalized.truncated) {
@@ -182,14 +232,44 @@ export function buildPack(markdown: string, options?: PackOptions): PackDocument
     const given = typeof opts.title === 'string' ? cleanLabel(opts.title, MAX_LABEL) : '';
     const title = given || headingTitle || DEFAULT_TITLE;
 
+    const glossary = glossaryOf(b.hits, Array.isArray(opts.lexicon) ? opts.lexicon : LEXICON);
+    const prompt = promptOf(blocks, b.math, Array.isArray(opts.cueRules) ? opts.cueRules : CUE_RULES);
     return {
       schemaVersion: 1, packId: packHash(text), title, blocks, math: b.math,
-      glossaryHits: [], glossary: [], prompt: { items: [], steps: [] },
-      warnings, stats: statsOf(source, blocks, b.math, warnings.length),
+      glossaryHits: b.hits, glossary, prompt,
+      warnings, stats: statsOf(source, blocks, b.math, warnings.length, b.hits, glossary, prompt),
     };
   } catch {
     return internalErrorDoc(source, text);
   }
+}
+
+/** One glossary row per entry used, in order of first appearance. */
+function glossaryOf(hits: readonly GlossaryHit[], lexicon: readonly LexiconEntry[]): GlossaryUse[] {
+  const byId = new Map(lexicon.map((e) => [e.id, e]));
+  const rows = new Map<string, GlossaryHitId[]>();
+  for (const h of hits) {
+    const ids = rows.get(h.entryId);
+    if (ids) ids.push(h.id); else rows.set(h.entryId, [h.id]);
+  }
+  const out: GlossaryUse[] = [];
+  for (const [entryId, hitIds] of rows) {
+    const entry = byId.get(entryId);
+    if (entry) out.push({ entryId, term: entry.term, definition: entry.definition, hitIds });
+  }
+  return out;
+}
+
+/** PromptClear over every sentence; headings are skipped and list items are marked. */
+function promptOf(blocks: readonly Block[], math: readonly MathExpression[], rules: NonNullable<PackOptions['cueRules']>): PromptAnalysis {
+  const headings = new Set<SentenceId>();
+  const listed = new Set<SentenceId>();
+  for (const block of blocks) {
+    if (block.kind === 'heading') for (const s of block.sentences) headings.add(s.id);
+    else if (block.kind === 'list') for (const it of block.items) for (const s of it.sentences) listed.add(s.id);
+  }
+  return analyzePrompt(sentencesOfBlocks(blocks), (s) => sentenceDisplayText(s, math), rules,
+    (s) => ({ heading: headings.has(s.id), listItem: listed.has(s.id) }));
 }
 
 /** The one-paragraph document returned when the pipeline fails. Built only from total helpers. */
@@ -205,8 +285,8 @@ function internalErrorDoc(source: string, normalized: string): PackDocument {
   const warnings: PackWarning[] = [{ code: 'pack-internal-error', severity: 'warning', message: MSG_INTERNAL, span: null, line: null, mathId: null }];
   return {
     schemaVersion: 1, packId: packHash(raw), title: DEFAULT_TITLE, blocks, math: [],
-    glossaryHits: [], glossary: [], prompt: { items: [], steps: [] },
-    warnings, stats: statsOf(source, blocks, [], warnings.length),
+    glossaryHits: [], glossary: [], prompt: EMPTY_PROMPT,
+    warnings, stats: statsOf(source, blocks, [], warnings.length, [], [], EMPTY_PROMPT),
   };
 }
 
