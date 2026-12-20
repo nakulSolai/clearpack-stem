@@ -1,0 +1,18 @@
+{
+  "sample": "heldout_v2_datalab.md",
+  "split": "held-out-v2",
+  "labeledBy": "Project owner; prompt and labels drafted in a separate Gemini session and transcribed verbatim from the owner's message (2026-12-20). First seen after the v2 rule freeze (b8492e2c0b3c74c3). Never used to tune rules.",
+  "guide": "docs/LABELING.md",
+  "sentences": [
+    { "quote": "Assignment 3: Reproducible Survey Audit", "labels": [] },
+    { "quote": "During the post-war period between 1950 and 1970", "labels": [] },
+    { "quote": "Nearly 40 percent of respondents", "labels": [] },
+    { "quote": "Remember that census microdata reflects", "labels": [] },
+    { "quote": "Start by cleaning missing survey codes", "labels": ["action", "constraint"] },
+    { "quote": "Summarize your three main findings", "labels": ["action", "constraint"] },
+    { "quote": "Avoid pasting raw console dumps", "labels": ["action", "constraint"] },
+    { "quote": "Submissions will not be graded on visual flair", "labels": ["constraint"] },
+    { "quote": "Turn in your finished report on Friday before class", "labels": ["action", "deadline"], "when": "on Friday before class · by end of day" },
+    { "quote": "Synthetic held-out sample for ClearPack STEM v2 blind evaluation", "labels": [] }
+  ]
+}

@@ -2,10 +2,12 @@
  * eval:prompt, PromptClear precision and recall against the hand labels in src/samples/*.labels.json.
  * In-sample and held-out are scored and printed separately, never pooled. The scoring unit is a sentence.
  *
- *   node scripts/eval-prompt.ts [--split=in-sample|dev|held-out|all] [--json=<path>]
+ *   node scripts/eval-prompt.ts [--split=in-sample|dev|held-out|held-out-v2|all] [--json=<path>]
  *
  * Splits: in-sample (rules written from these), dev (edge cases written to stress the rules; also tuned on),
- * held-out (the owner's prompt). Exit 0 = scored (scores are reported, not gated); 2 = a label file is malformed
+ * held-out (the owner's prompt; blind for v1 only), held-out-v2 (two owner prompts first seen after the v2 rule
+ * freeze; blind for v2). Each split also lists, per file, the glossary terms the pack defines and the pack's
+ * warnings (malformed math and similar). Exit 0 = scored (scores are reported, not gated); 2 = a label file is malformed
  * or does not line up with the segmentation: every quote must match exactly one sentence and every sentence must
  * hold at least one quote. When the segmenter merges two labeled sentences into one, each label is scored against
  * the merged sentence and the merge is reported as a segmentation error.
@@ -17,7 +19,9 @@ import type { PackDocument, PromptCategory, Sentence, SentenceId } from '../src/
 import { allSentences, buildPack } from '../src/core/pack.ts';
 import { ROOT, SAMPLES_DIR } from './packs.ts';
 
-export type Split = 'in-sample' | 'dev' | 'held-out';
+export const SPLITS = ['in-sample', 'dev', 'held-out', 'held-out-v2'] as const;
+export type Split = typeof SPLITS[number];
+const isSplit = (v: unknown): v is Split => SPLITS.some((s) => s === v);
 export interface LabelEntry { readonly quote: string; readonly labels: readonly PromptCategory[]; readonly when?: string; readonly note?: string }
 export interface LabelFile { readonly file: string; readonly sample: string; readonly split: Split; readonly labeledBy: string; readonly sentences: readonly LabelEntry[] }
 export interface ScoredSentence {
@@ -35,7 +39,10 @@ export interface SplitReport {
   readonly scores: readonly CategoryScore[]; readonly rows: readonly ScoredSentence[];
   /** Sentences that hold more than one labeled sentence: segmentation errors. */
   readonly merged: readonly string[];
+  /** Per file: glossary terms the pack defines and the pack's warnings. Reported, not scored. */
+  readonly checks: readonly PackCheck[];
 }
+export interface PackCheck { readonly sample: string; readonly glossary: readonly string[]; readonly warnings: readonly string[] }
 
 const CATEGORIES: readonly PromptCategory[] = ['action', 'constraint', 'deadline'];
 export class LabelError extends Error {}
@@ -50,7 +57,7 @@ export async function loadLabelFiles(dir: string = SAMPLES_DIR): Promise<LabelFi
     const raw = JSON.parse(await readFile(join(dir, name), 'utf8')) as Record<string, unknown>;
     const where = (msg: string): LabelError => new LabelError(`${name}: ${msg}`);
     if (typeof raw.sample !== 'string') throw where('"sample" must be a file name');
-    if (raw.split !== 'in-sample' && raw.split !== 'dev' && raw.split !== 'held-out') throw where('"split" must be "in-sample", "dev" or "held-out"');
+    if (!isSplit(raw.split)) throw where(`"split" must be one of ${SPLITS.map((s) => `"${s}"`).join(', ')}`);
     if (!Array.isArray(raw.sentences)) throw where('"sentences" must be an array');
     const sentences = raw.sentences.map((s: unknown, i: number): LabelEntry => {
       const e = s as Record<string, unknown>;
@@ -130,13 +137,19 @@ export async function evaluate(files: readonly LabelFile[], split: Split): Promi
   const chosen = files.filter((f) => f.split === split);
   const rows: ScoredSentence[] = [];
   const merged: string[] = [];
+  const checks: PackCheck[] = [];
   for (const f of chosen) {
     const markdown = (await readFile(join(SAMPLES_DIR, f.sample), 'utf8')).replace(/^\uFEFF/, '');
     const doc = buildPack(markdown);
     rows.push(...scoreSample(f, doc));
     merged.push(...mergedSentences(alignLabels(f, allSentences(doc))).map((id) => `${f.sample} ${id}`));
+    checks.push({
+      sample: f.sample,
+      glossary: doc.glossary.map((g) => g.term),
+      warnings: doc.warnings.map((w) => `${w.code}${w.mathId === null ? '' : ` (${w.mathId})`}: ${w.message}`),
+    });
   }
-  return { split, files: chosen.map((f) => f.sample), sentences: rows.length, scores: scoreRows(rows), rows, merged };
+  return { split, files: chosen.map((f) => f.sample), sentences: rows.length, scores: scoreRows(rows), rows, merged, checks };
 }
 
 /** sha256 (first 16 hex) of the rule source, printed with every run so a frozen run can be matched to a commit. */
@@ -153,7 +166,9 @@ function printSplit(r: SplitReport): void {
     ? 'IN-SAMPLE (the rules were written from these labels, so these scores are optimistic by construction)'
     : r.split === 'dev'
       ? 'DEV / EDGE CASES (written to stress messy real-world input; rules were improved against it, so it is in-sample too)'
-      : 'HELD-OUT (labels written by the project owner; see docs/PROMPT_EVAL.md for which rule version saw it blind)';
+      : r.split === 'held-out'
+        ? 'HELD-OUT (labels written by the project owner; see docs/PROMPT_EVAL.md for which rule version saw it blind)'
+        : 'HELD-OUT v2 (owner prompts first seen after the v2 rule freeze; see docs/PROMPT_EVAL.md for the blind record)';
   console.log(`\n${title}`);
   console.log(`files: ${r.files.join(', ')}  ·  labeled sentences: ${r.sentences}  ·  segmentation merges: ${r.merged.length}${r.merged.length > 0 ? ` (${r.merged.join(', ')})` : ''}\n`);
   const header = ['category', 'labeled', 'predicted', 'TP', 'FP', 'FN', 'precision', 'recall'];
@@ -179,16 +194,31 @@ function printSplit(r: SplitReport): void {
     console.log('\ndeadline phrases (not scored; shown side by side):');
     for (const row of dl) console.log(`  ${row.sample} ${row.sentenceId}: labeled ${row.goldWhen === null ? '-' : `"${row.goldWhen}"`}  ·  predicted ${row.predWhen === null ? '-' : `"${row.predWhen}"`}`);
   }
+
+  console.log('\npack checks (not scored):');
+  for (const c of r.checks) {
+    console.log(`  ${c.sample}: glossary terms (${c.glossary.length}): ${c.glossary.length > 0 ? c.glossary.join(', ') : 'none'}`);
+    console.log(`  ${c.sample}: warnings (${c.warnings.length})${c.warnings.length > 0 ? `:\n${c.warnings.map((w) => `    ${w}`).join('\n')}` : ''}`);
+  }
 }
 
 async function main(): Promise<number> {
-  const arg = (name: string): string | undefined => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+  // Accepts `--name=value` and `--name value`; a bare `--name` yields '' so it is rejected rather than ignored.
+  const arg = (name: string): string | undefined => {
+    const argv = process.argv.slice(2);
+    for (let i = 0; i < argv.length; i++) {
+      const a = argv[i] ?? '';
+      if (a.startsWith(`--${name}=`)) return a.slice(name.length + 3);
+      if (a === `--${name}`) return argv[i + 1] ?? '';
+    }
+    return undefined;
+  };
   const which = arg('split') ?? 'all';
-  if (which !== 'all' && which !== 'in-sample' && which !== 'dev' && which !== 'held-out') {
-    console.error('eval:prompt: --split must be in-sample, dev, held-out or all');
+  if (which !== 'all' && !isSplit(which)) {
+    console.error(`eval:prompt: --split must be ${SPLITS.join(', ')} or all`);
     return 2;
   }
-  const splits: Split[] = which === 'all' ? ['in-sample', 'dev', 'held-out'] : [which];
+  const splits: readonly Split[] = which === 'all' ? SPLITS : [which];
   try {
     const files = await loadLabelFiles();
     const fingerprint = await rulesFingerprint();

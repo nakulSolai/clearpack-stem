@@ -4,7 +4,9 @@ Hand labels live next to each sample as `src/samples/<name>.labels.json`. They a
 `npm run eval:prompt`. The three in-sample label files were written **before any PromptClear rule existed**.
 The held-out file (`heldout_prompt.md` + labels) was written by the project owner. The `dev_edge_cases` file
 (split `dev`) holds messy real-world phrasing (pasted bullets, PDF artifacts, passive and heading deadlines,
-descriptive distractors); its labels were written before the rule changes they measure.
+descriptive distractors); its labels were written before the rule changes they measure. The split `held-out-v2`
+(`heldout_v2_circuits.md`, `heldout_v2_datalab.md`) holds two owner prompts first seen after the v2 rule freeze;
+it is scored with `npm run eval:prompt -- --split held-out-v2` and recorded in [PROMPT_EVAL.md](PROMPT_EVAL.md).
 
 ## Unit and categories
 
@@ -50,8 +52,9 @@ A sentence can carry any combination of labels. A borderline call gets a `note`.
 ```
 
 `quote` is a case-sensitive piece of the sentence text, without math. The eval refuses to score a file unless
-every quote matches exactly one sentence and every sentence is matched by exactly one quote, so labels cannot
-silently drift away from the segmentation.
+every quote matches exactly one sentence and every sentence is matched by at least one quote, so labels cannot
+silently drift away from the segmentation. A sentence matched by two quotes means the segmenter merged two labeled
+sentences: each label is scored against the merged sentence and the merge is reported.
 
 ## Scoring
 

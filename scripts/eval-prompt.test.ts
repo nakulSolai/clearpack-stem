@@ -6,9 +6,23 @@ import type { Sentence } from '../src/core/types.ts';
 import { allSentences, buildPack } from '../src/core/pack.ts';
 import { LabelError, alignLabels, loadLabelFiles, mergedSentences, scoreRows } from './eval-prompt.ts';
 import type { LabelFile } from './eval-prompt.ts';
-import { SAMPLES_DIR } from './packs.ts';
+import { SAMPLES_DIR, loadSamples } from './packs.ts';
 
-// Only the in-sample label files are exercised here. The held-out file is scored by `npm run eval:prompt` alone.
+// Only the in-sample label files are exercised here. The held-out files are scored by `npm run eval:prompt` alone;
+// the two tests below read their label metadata and file names only, never their analysis.
+test('held-out splits hold exactly the owner files', async () => {
+  const files = await loadLabelFiles();
+  const bySplit = (s: string): string[] => files.filter((f) => f.split === s).map((f) => f.sample);
+  assert.deepEqual(bySplit('held-out'), ['heldout_prompt.md']);
+  assert.deepEqual(bySplit('held-out-v2'), ['heldout_v2_circuits.md', 'heldout_v2_datalab.md']);
+});
+
+test('held-out and dev samples never become demo packs (so verify:pack never builds them)', async () => {
+  const names = (await loadSamples()).map((s) => s.name);
+  assert.ok(names.length > 0);
+  for (const n of names) assert.ok(!n.startsWith('heldout_') && !n.startsWith('dev_'), n);
+});
+
 test('every in-sample label file lines up one-to-one with the segmentation', async () => {
   const files = (await loadLabelFiles()).filter((f) => f.split === 'in-sample');
   assert.deepEqual(files.map((f) => f.sample), ['calculus_pset.md', 'oer_chapter.md', 'physics_lab.md']);

@@ -6,7 +6,7 @@ Every run prints the sha256 prefix of `src/core/promptClear.ts`, so a result can
 | version | fingerprint | held-out status |
 |---|---|---|
 | v1 (Phase 3, commit af41e4c) | `ebc8761f9be89653` | **scored blind, once**: the only clean out-of-sample number |
-| v2 (robustness pass) | `b8492e2c0b3c74c3` | **not blind**: v2 was built after seeing v1's two held-out misses |
+| v2 (robustness pass, commit d2bccf9) | `b8492e2c0b3c74c3` | **not blind** on `heldout_prompt` (built after seeing v1's two misses); **scored blind, once,** on split `held-out-v2` (2 new files, 22 labels) |
 
 ---
 
@@ -112,3 +112,78 @@ that the rules have never seen.
   during this pass ("push", "commit", "finish", "balance"…), which is exactly how this failure shows up.
 - The glossary's domain check is document-wide: a pasted essay that also contains one equation will define "period" in
   its physics sense.
+
+### Held-out v2 (truly blind, 2 unseen files)
+
+**Provenance.** Per the project owner, both prompts and their labels were drafted in a separate Gemini session. They
+reached this project on 2026-12-20, *after* the v2 rules were committed and pushed (commit d2bccf9). Unlike the v1
+held-out prompt, they were never visible to the AI assistant while any rule was written. The labels were transcribed
+verbatim into `src/samples/heldout_v2_circuits.labels.json` and `heldout_v2_datalab.labels.json` (split `held-out-v2`).
+
+**Protocol.**
+1. Before the run, the five rule files hashed (sha256 prefix, LF-normalized) to: `promptClear.ts` **`b8492e2c0b3c74c3`**,
+   `lexicon.ts` `d03f4a10905753c0`, `segment.ts` `d50a246de22d663d`, `markdown.ts` `d31f36206eb62b74`, `text.ts`
+   `ce48cf90ff877407`, all identical to commit d2bccf9 (`git diff` empty).
+2. A dry alignment check ran segmentation and label matching only, with no categories shown: 11/11 and 10/10
+   sentences, 0 merges.
+3. One scored run: `npm run eval:prompt -- --split held-out-v2`. Nothing was changed afterwards; the same five hashes
+   were checked again before this record was committed.
+4. Both files are excluded from the demo packs, `verify:pack` and `npm test` (`scripts/packs.ts` skips `heldout_*`,
+   and a test pins that).
+
+| category | labeled | predicted | TP | FP | FN | precision | recall |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| action | 10 | 8 | 8 | 0 | 2 | 1.000 | 0.800 |
+| constraint | 10 | 6 | 6 | 0 | 4 | 1.000 | 0.600 |
+| deadline | 2 | 2 | 2 | 0 | 0 | 1.000 | 1.000 |
+| all | 22 | 16 | 16 | 0 | 6 | 1.000 | 0.727 |
+
+Misses (eval ids; each file's heading is s1, so sN is the owner's S(N−1)):
+- FN constraint, `heldout_v2_circuits.md` s3 (S2): "Use the transfer magnitude below to compute the attenuation at five
+  frequencies between 100 Hz and 10 kHz, and plot your results on a logarithmic frequency axis." **A bug:** the range
+  cue `between N … and N` accepts only a one-digit upper bound, so "and 10 kHz" (and "between 2 and 15 pages") never
+  match. "Five frequencies" and "logarithmic axis" have no cue.
+- FN constraint, circuits s4 (S3): "Measure the capacitor voltage across three full cycles and record the oscillation
+  period in milliseconds." Counts cover listed nouns only (words, pages, minutes…), not "cycles". A required unit
+  ("in milliseconds") has no cue.
+- FN action, circuits s6 (S5): "Export your raw oscilloscope table as a single CSV file and attach it alongside your
+  report." "Export" is not in the verb list. "Attach" is, but imperatives are recognized only at the start of a
+  sentence.
+- FN constraint, circuits s6 (S5): same sentence. Format cues cover PDF and DOCX, not CSV or "a single … file".
+- FN action, circuits s9 (S8): "Work with your assigned lab partner on bench measurements, but write your own error
+  discussion independently." "Work" is not a listed verb, and "write" follows "but" mid-sentence. The constraint was
+  found.
+- FN constraint, `heldout_v2_datalab.md` s5 (S4): "Start by cleaning missing survey codes in Python or R, and document
+  every dropped row in an appendix." Tool restrictions ("in Python or R") and placement ("in an appendix") have no
+  cue. The action was found.
+
+**What held.** No false positives: all ten unlabeled lines stayed silent. Six of them were written as distractors: a
+year with "last Monday's lecture", "5 percent manufacturing tolerance", optional extra credit with a weekday and a
+time range, "the post-war period between 1950 and 1970", "Nearly 40 percent of respondents" and "Remember that…".
+"Submissions will not be graded on visual flair, though illegible tables lose 5%…" was correctly a constraint and
+not a deadline. One caveat: the range bug above also kept "between 1950 and 1970" from matching, so it is untested
+whether the work-context gate alone would have silenced that sentence.
+
+**Deadline phrases** (not scored): both reproduced exactly.
+- circuits s8: labeled "by Tuesday, Dec 22 at 23:59 · after Dec 24 at 5:00 p.m.", predicted the same.
+- datalab s9: labeled "on Friday before class · by end of day", predicted the same.
+
+**Glossary and math checks** (not scored).
+- `heldout_v2_datalab.md` (no math): terms defined are cite, APA style, evaluate. "Period" ("the post-war period"),
+  "limit" ("the 600-word limit") and "domain" ("every public domain dataset") were all suppressed. "Evaluate" comes
+  from the footer's "blind evaluation" (an inflection match; the judging sense fits).
+- `heldout_v2_circuits.md`: empirical, derive, period, error analysis, evaluate. Here "period" is "the oscillation
+  period" in a document with math, so the physics definition is the right one.
+- Math warnings: 0 in circuits (the `H(\omega)` display and the inline `\tau = R C` both parse) and 0 in datalab.
+
+**Reading the blind v2 numbers.**
+- Precision stayed at 1.000 on unseen text, so the v2 gates (strong vs weak cues, optional sentences, past times)
+  generalized beyond the text they were built on. Recall is the weak side, 0.727 overall and 0.600 for constraints:
+  requirements phrased as specifications (units, counts of unlisted nouns, file types beyond PDF and DOCX, tool
+  restrictions) have no cue. Two actions were lost to unlisted first verbs.
+- 22 labels is still small. With ten labels in a category, one miss moves its recall by 10 points.
+- v1's blind 0.917 / 0.917 and v2's blind 1.000 / 0.727 come from different texts, so they do not compare the two
+  rule versions like for like.
+- **Found defect, deliberately not fixed:** in `con-quantity`, the range's upper bound is `and \d` followed by a word
+  boundary; it should accept `and \d[\d,.]*`. Fixing it changes the frozen rules, so it would be v3, and v3 would need
+  new unseen text for an honest score.

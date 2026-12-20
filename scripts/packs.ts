@@ -1,6 +1,7 @@
 /**
  * Compiles the sample assignments into dist/packs/<name>.html plus a static index page.
- * Demo samples: src/samples/*.md except broken_math.md (the malformed-input demo), heldout_* (never tuned on)
+ * Demo samples: src/samples/*.md except broken_math.md (the malformed-input demo), heldout_* (never tuned on;
+ * covers heldout_prompt and heldout_v2_*)
  * and dev_* (edge-case evaluation text, not a demo).
  * Run directly with `node scripts/packs.ts`.
  */
