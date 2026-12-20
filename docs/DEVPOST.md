@@ -138,7 +138,7 @@ The words "logistics" and "course portal" open short definitions in place.
 
 1. **Studio overview.** Caption: "The ClearPack Studio: paste an assignment, check the checklist, download one offline
    file." Alt text: "ClearPack STEM Studio with sample buttons, a Markdown editor on the left and a live preview of the
-   study pack on the right, with a Download study pack (68.9 KB) button."
+   study pack on the right, with a Download study pack (69 KB) button."
 2. **MathTree in action.** Caption: "Exploring the quadratic formula with the arrow keys: the focused part is
    highlighted and the breadcrumb shows the path." Alt text: "The quadratic formula with its square root highlighted,
    the caption reading Equation 1, Fraction, Numerator, Square root, and the keyboard reading outline below it."

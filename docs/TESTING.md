@@ -32,8 +32,10 @@ outputs are in [docs/evidence/](evidence/).
 | Keyboard-only walkthrough (pack and Studio) | Claude browser pane (Chromium), real key presses | 2026-12-20 | MathTree walk, breadcrumb, Spotlight, jargon open/Escape focus return, checklist `#sN` / `#tN` jumps, one-step mode ends, Studio Tab order, checklist link inside the `srcdoc` preview | session notes (Phase 4A/4B) |
 | Studio export = build output | browser pane | 2026-12-20 | Unedited Studio preview is byte-identical to `dist/packs/calculus_pset.html` (same FNV-1a hash, same length) | session notes (Phase 4B) |
 
-¹ One run during the Lighthouse session timed out three corpus inputs (589–1,295 ms) while the machine was busy; two
-immediate reruns passed at 201 ms and 255 ms. The limit is a regression guard, not a performance claim.
+¹ One full `npm run verify` run timed out three corpus inputs (589–1,295 ms) under transient CPU and disk contention
+(OneDrive was syncing the newly written evidence files); no Lighthouse run was active at the time. Two immediate
+`verify:pack` reruns passed at 201 ms and 255 ms, and the final `npm run verify` passed at 281 ms. The limit is a
+regression guard, not a performance claim.
 
 ## Not tested
 
