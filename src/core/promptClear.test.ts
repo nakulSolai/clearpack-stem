@@ -153,6 +153,23 @@ test('description is not a rule: weak cues need a sentence about the reader\'s w
   assert.deepEqual(cats('Calculators are not permitted.'), ['constraint'], 'strong cues count anywhere');
 });
 
+// v3: v2's range cue took only a one-digit upper bound ("between 2 and 15 pages" never matched). Found by the blind
+// held-out-v2 run; these fixtures are general language, not the held-out text.
+test('ranges and bounds read whole numbers, and still need a sentence about the work', () => {
+  const quantity = (plain: string): string[] => findCues(plain).filter((c) => c.ruleId === 'con-quantity').map((c) => c.text);
+  assert.deepEqual(quantity('Keep your report between 2 and 15 pages.'), ['between 2 and 15']);
+  assert.deepEqual(quantity('Sample between 100 Hz and 10 kHz.'), ['between 100 Hz and 10']);
+  assert.deepEqual(quantity('Your sample should hold between 1,200 and 2,500 responses.'), ['between 1,200 and 2,500']);
+  assert.deepEqual(quantity('Choose a step size between 0.5 and 2.5.'), ['between 0.5 and 2.5'], 'final period left out');
+  assert.deepEqual(quantity('Keep the abstract ≤ 300 words.'), ['≤ 300'], 'the bound cue shows the whole number');
+  assert.deepEqual(cats('Write a report between 2 and 15 pages.'), ['action', 'constraint']);
+  assert.deepEqual(cats('Your lab report should be between 4 and 10 pages long.'), ['constraint']);
+  // A range inside description is still not a rule.
+  for (const s of ['Census methods changed a great deal between 1950 and 1970.', 'The river rose between 12 and 18 feet that spring.']) {
+    assert.deepEqual(cats(s), [], s);
+  }
+});
+
 test('deadline language: dates, times, zones, events and anchors', () => {
   const cases: [string, string][] = [
     ['Upload your draft by Dec 20 at noon.', 'by Dec 20 at noon'],

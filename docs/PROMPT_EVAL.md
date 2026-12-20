@@ -1,12 +1,13 @@
 # PromptClear evaluation
 
-Two rule versions, both scored with `npm run eval:prompt` (unit: one sentence; guide: [LABELING.md](LABELING.md)).
+Three rule versions, all scored with `npm run eval:prompt` (unit: one sentence; guide: [LABELING.md](LABELING.md)).
 Every run prints the sha256 prefix of `src/core/promptClear.ts`, so a result can be matched to the exact rules.
 
 | version | fingerprint | held-out status |
 |---|---|---|
 | v1 (Phase 3, commit af41e4c) | `ebc8761f9be89653` | **scored blind, once**: the only clean out-of-sample number |
 | v2 (robustness pass, commit d2bccf9) | `b8492e2c0b3c74c3` | **not blind** on `heldout_prompt` (built after seeing v1's two misses); **scored blind, once,** on split `held-out-v2` (2 new files, 22 labels) |
+| v3 (range fix) | `2169e08da112b16c` | **not blind** on either held-out split: the fix came from the blind v2 run's findings |
 
 ---
 
@@ -186,4 +187,31 @@ whether the work-context gate alone would have silenced that sentence.
   rule versions like for like.
 - **Found defect, deliberately not fixed:** in `con-quantity`, the range's upper bound is `and \d` followed by a word
   boundary; it should accept `and \d[\d,.]*`. Fixing it changes the frozen rules, so it would be v3, and v3 would need
-  new unseen text for an honest score.
+  new unseen text for an honest score. (Fixed afterwards in v3; see below. This v2 record is unchanged.)
+
+---
+
+## v3: range fix (same day)
+
+**Change.** One shared number pattern, `NUM` = a digit, then optionally more digits, commas or points ending on a
+digit ("7", "15", "1,200", "2.5"). `con-quantity` now uses it for both ends of "between X and Y" and for the `≤`/`≥`
+bound. Before, the range's upper bound took one digit only, so "between 2 and 15 pages" was never a constraint. The
+`≤`/`≥` cue had the same flaw, but there it only cut short the evidence text ("≤ 3" for "≤ 300"); classification was
+unaffected. A scan of every other digit pattern in the rules found no other case. No other rule changed.
+
+**Tests.** A new regression test, in general language rather than the held-out text: multi-digit, comma and decimal
+ranges, a range ending a sentence (the final period is not captured), the whole number in the `≤` cue, and two
+descriptive ranges ("Census methods changed a great deal between 1950 and 1970.") that must stay silent.
+
+| split | v2 precision / recall (all) | v3 precision / recall (all) | note |
+|---|---:|---:|---|
+| in-sample (97 sentences) | 1.000 / 0.982 | 1.000 / 0.982 | unchanged; the demo packs' checklist counts are identical |
+| dev (25) | 1.000 / 1.000 | 1.000 / 1.000 | unchanged |
+| held-out (11) | 1.000 / 1.000 (post-hoc) | 1.000 / 1.000 (post-hoc) | unchanged |
+| held-out-v2 (21) | **1.000 / 0.727 (blind)** | 1.000 / 0.773 (post-hoc) | constraint recall 0.600 → 0.700: circuits S2 is now found |
+
+**What this means.** The blind number for held-out-v2 is still v2's 1.000 / 0.727. v3's 0.773 measures one bug fix on
+text that exposed the bug, so it is not an accuracy estimate. One post-hoc observation answers the caveat above: under
+v3, "the post-war period between 1950 and 1970" (datalab S1) now matches the range cue, and the work-context gate
+still keeps the sentence silent. The five remaining held-out-v2 misses are the specification-style constraints and
+unlisted verbs described in the blind record. Scoring v3 honestly needs new unseen text.

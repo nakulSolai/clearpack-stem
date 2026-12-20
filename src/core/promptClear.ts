@@ -28,6 +28,8 @@ const VERBS = [
 const APOS = "['\u2019]";
 const WORD_END = String.raw`(?![\p{L}\p{N}'\u2019-])`;
 const NUM_WORD = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|hundred';
+/** A whole written number, ending on a digit: "7", "15", "1,200", "2.5" (a sentence's final period is left out). */
+const NUM = String.raw`\d(?:[\d,.]*\d)?`;
 /** A pasted bullet glyph or an enumerator such as "(a)", "b)", "3.", "iv." at the start of a sentence. */
 const ENUM = String.raw`(?:[\u2022\u25E6\u25AA\u25AB\u2023\u25CF\u25CB\u25A0\u25A1\u25BA\u27A2\u2043\u2013]\s*|\(?(?:\d{1,2}|[a-z]|[ivx]{1,4})[.)]\s+)?`;
 const LABEL = String.raw`(?:[^,;:?!]{1,40}:\s+)?`;
@@ -68,7 +70,7 @@ export const CUE_RULES: readonly CueRule[] = [
   rule('con-exclusion', 'constraint', 'prohibition',
     String.raw`\b(?:never|without|rather than|instead of|only(?! if)|no\s+(?!longer\b|matter\b|doubt\b|one\b)[\p{L}][\p{L}-]*)\b`),
   rule('con-quantity', 'constraint', 'quantity',
-    String.raw`\b(?:at least|at most|no more than|no fewer than|no less than|no longer than|not longer than|no shorter than|fewer than|up to|(?:a )?minimum of|(?:a )?maximum of|not (?:to )?exceed|exceeds?|or fewer|limited to|(?:word|page|length|character|time) (?:limit|count|minimum|maximum)|between \d[\d,.]* (?:\p{L}+ )?and \d)\b|[\u2264\u2265]\s?\d`),
+    String.raw`\b(?:at least|at most|no more than|no fewer than|no less than|no longer than|not longer than|no shorter than|fewer than|up to|(?:a )?minimum of|(?:a )?maximum of|not (?:to )?exceed|exceeds?|or fewer|limited to|(?:word|page|length|character|time) (?:limit|count|minimum|maximum)|between ${NUM} (?:\p{L}+ )?and ${NUM})\b|[\u2264\u2265]\s?${NUM}`),
   rule('con-count', 'constraint', 'quantity',
     String.raw`\b(?:\d[\d,]*|${NUM_WORD})(?:-| | or (?:\d[\d,]*|${NUM_WORD}) )(?:words?|pages?|sentences?|paragraphs?|slides?|minutes?|characters?|sources?|references?|citations?|figures?|decimal places|places)\b`),
   rule('con-format', 'constraint', 'format',
