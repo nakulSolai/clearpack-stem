@@ -3,8 +3,9 @@
  * Glossary terms become TermRuns inside sentence runs; PromptClear runs over every non-heading sentence.
  */
 import type {
-  Block, BlockId, GlossaryHit, GlossaryHitId, GlossaryUse, InlineRun, LexiconEntry, LexiconMatcher, ListItem, MathExpression,
-  MathId, MdBlock, MdRun, PackDocument, PackOptions, PackStats, PackWarning, PromptAnalysis, RawMath, Sentence, SentenceId, SourceSpan,
+  Block, BlockId, GlossaryHit, GlossaryHitId, GlossaryUse, InlineRun, LexiconDomain, LexiconEntry, LexiconMatcher, ListItem,
+  MathExpression, MathId, MdBlock, MdRun, PackDocument, PackOptions, PackStats, PackWarning, PromptAnalysis, RawMath, Sentence,
+  SentenceId, SourceSpan,
 } from './types.ts';
 import { MATH_PLACEHOLDER, countWords, lineOf, normalizeSource, packHash, utf8ByteLength } from './text.ts';
 import { parseMarkdown } from './markdown.ts';
@@ -30,6 +31,8 @@ interface Build {
   readonly math: MathExpression[];
   readonly warnings: PackWarning[];
   readonly matcher: LexiconMatcher;
+  /** Entry ids that may not be defined in this document (needsContext terms whose domain it does not show). */
+  readonly blocked: ReadonlySet<string>;
   readonly hits: GlossaryHit[];
   readonly seen: Set<string>;
   readonly glossaryInHeadings: boolean;
@@ -125,7 +128,7 @@ function applyTerms(b: Build, sentenceId: SentenceId, plain: string, runs: reado
       const m = terms[t];
       if (m === undefined || m.end > to) break;
       t++;
-      if (m.start < from) continue;
+      if (m.start < from || b.blocked.has(m.entryId)) continue;
       if (m.start > cursor) out.push({ ...run, text: run.text.slice(cursor - from, m.start - from) });
       const first = !b.seen.has(m.entryId);
       if (first) b.seen.add(m.entryId);
@@ -211,9 +214,11 @@ export function buildPack(markdown: string, options?: PackOptions): PackDocument
     text = normalized.text;
 
     const md = parseMarkdown(text);
+    const lexicon = Array.isArray(opts.lexicon) ? opts.lexicon : LEXICON;
     const matcher = Array.isArray(opts.lexicon) ? compileLexicon(opts.lexicon) : DEFAULT_MATCHER;
     const b: Build = {
-      text, math: [], warnings: [], matcher, hits: [], seen: new Set(), glossaryInHeadings: opts.glossaryInHeadings === true,
+      text, math: [], warnings: [], matcher, blocked: contextBlocked(md.blocks, text, matcher, lexicon), hits: [], seen: new Set(),
+      glossaryInHeadings: opts.glossaryInHeadings === true,
       blockCount: 0, sentenceCount: 0,
     };
     const blocks = md.blocks.map((block) => toBlock(b, block));
@@ -242,6 +247,29 @@ export function buildPack(markdown: string, options?: PackOptions): PackDocument
   } catch {
     return internalErrorDoc(source, text);
   }
+}
+
+/**
+ * needsContext entries ("limit", "period", "domain", "factor", ...) are everyday words in an essay prompt.
+ * They are defined only when the document shows their domain: it contains math (which opens math and physics),
+ * or another, unambiguous term of the same domain appears ("significant figures" opens physics too).
+ */
+function contextBlocked(blocks: readonly MdBlock[], text: string, matcher: LexiconMatcher, lexicon: readonly LexiconEntry[]): ReadonlySet<string> {
+  const ambiguous = lexicon.filter((e) => e.needsContext);
+  if (ambiguous.length === 0) return new Set();
+  const byId = new Map(lexicon.map((e) => [e.id, e]));
+  const shown = new Set<LexiconDomain>();
+  const runsHaveMath = (runs: readonly MdRun[]): boolean => runs.some((r) => r.kind === 'math');
+  const hasMath = blocks.some((bl) => bl.kind === 'math'
+    || ((bl.kind === 'paragraph' || bl.kind === 'heading') && runsHaveMath(bl.runs))
+    || (bl.kind === 'list' && bl.items.some((it) => runsHaveMath(it.runs))));
+  if (hasMath) { shown.add('math'); shown.add('physics'); }
+  for (const hit of findTerms(text, matcher)) {
+    const entry = byId.get(hit.entryId);
+    if (entry && !entry.needsContext) shown.add(entry.domain);
+  }
+  if (shown.has('lab')) shown.add('physics');
+  return new Set(ambiguous.filter((e) => !shown.has(e.domain)).map((e) => e.id));
 }
 
 /** One glossary row per entry used, in order of first appearance. */

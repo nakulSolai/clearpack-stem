@@ -209,7 +209,7 @@ test('glossary: terms become TermRuns, hits are numbered, the first of each entr
 });
 
 test('glossary: headings opt in; a term split by emphasis or math is left alone; a custom lexicon replaces the default', () => {
-  assert.equal(buildPack('# The derivative\n', { glossaryInHeadings: true }).glossaryHits.length, 1);
+  assert.equal(buildPack('# The definite integral\n', { glossaryInHeadings: true }).glossaryHits.length, 1);
   assert.equal(buildPack('A *definite* integral and a definite $x$ integral.\n').glossaryHits.length, 0);
   const custom = buildPack('A flux and a limit.\n', { lexicon: [{ id: 'flux', term: 'flux', variants: [], definition: 'Flow per area.', domain: 'physics' }] });
   assert.deepEqual(custom.glossary.map((g) => [g.term, g.definition]), [['flux', 'Flow per area.']]);

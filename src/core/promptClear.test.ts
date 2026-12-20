@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PromptCategory, Sentence } from './types.ts';
-import { CUE_RULES, analyzePrompt, categorize, findCues } from './promptClear.ts';
+import { CUE_RULES, analyzePrompt, categorize, findCues, signalsOf } from './promptClear.ts';
 import { allSentences, buildPack, sentenceDisplayText } from './pack.ts';
 import { MATH_PLACEHOLDER } from './text.ts';
 
 // Fixtures are general assignment language in the style of the in-sample prompts. The held-out prompt is never used here.
-const cats = (plain: string): readonly PromptCategory[] => categorize(findCues(plain));
+const cats = (plain: string): readonly PromptCategory[] => categorize(findCues(plain), signalsOf(plain));
 const sentence = (plain: string, id = 's1'): Sentence =>
   ({ id: id as Sentence['id'], blockId: 'b1', span: { start: 0, end: plain.length }, plain, runs: [{ kind: 'text', text: plain, strong: false, em: false }] });
 const whenOf = (plain: string): string | null => analyzePrompt([sentence(plain)], (s) => s.plain).steps[0]?.when ?? null;
@@ -110,4 +110,78 @@ test('findCues is total and fast', () => {
   const ms = performance.now() - t0;
   assert.ok(n > 1000);
   assert.ok(ms < 500, `${ms.toFixed(1)} ms`);
+});
+
+// ── v2 regression suite: messy real-world phrasing across subjects (general language; never the held-out prompt) ──
+
+const stepsOf = (md: string): string[] =>
+  buildPack(md).prompt.steps.map((s) => `${s.categories.join('+')}${s.when ? ` [${s.when}]` : ''}`);
+
+test('pasted formats: bullets, enumerators, zero-width spaces, ligatures and curly apostrophes', () => {
+  assert.deepEqual(stepsOf('\u2022 Submit the essay by Friday at 5 pm.\n\u2022 Do not exceed 3 pages.\n'),
+    ['action+deadline [by Friday at 5 pm]', 'constraint']);
+  assert.deepEqual(stepsOf('(a) Find the derivative. (b) Explain why it is zero.\n'), ['action', 'action']);
+  assert.deepEqual(stepsOf('Sub\u200Bmit the report by Friday at 5 p.m.\n'), ['action+deadline [by Friday at 5 p.m.]']);
+  assert.deepEqual(stepsOf('\uFB01nd the mean.\n'), ['action']);
+  assert.deepEqual(cats('Don\u2019t use calculators.'), ['constraint']);
+});
+
+test('phrasal and passive instructions are actions; "Remember that..." is not', () => {
+  assert.deepEqual(cats('Be sure to label both axes.'), ['action']);
+  assert.deepEqual(cats('Make sure your code runs.'), ['action']);
+  assert.deepEqual(cats('Remember to cite every source.'), ['action', 'constraint']);
+  assert.deepEqual(cats('Remember that the derivative is a limit.'), []);
+  assert.deepEqual(cats('All homework must be submitted by 11:59 PM ET on Sunday.'), ['action', 'constraint', 'deadline']);
+});
+
+test('optional and extra-credit work is never an action or a deadline; its rules still count', () => {
+  assert.deepEqual(cats('Optional: attend the review session on Thursday at 6 p.m.'), []);
+  assert.deepEqual(cats('For extra credit, solve problem 9 by Friday.'), []);
+  assert.deepEqual(cats('Optional: you may not use more than two pages.'), ['constraint']);
+});
+
+test('description is not a rule: weak cues need a sentence about the reader\'s work', () => {
+  for (const s of ['Early telescopes used lenses rather than mirrors.', 'There is no known closed form for this integral.',
+    'Light sources emit photons in all directions.', 'A polynomial of degree n has at most n roots.',
+    'Water is about 70 percent of the body by mass.', 'Historians disagree about the causes rather than the effects.',
+    'Late afternoon light is warmer.', 'You will not be graded on spelling.']) {
+    assert.deepEqual(cats(s), [], s);
+  }
+  // The same cues in a sentence about the work do count.
+  assert.deepEqual(cats('Your essay should use primary sources rather than encyclopedias.'), ['constraint']);
+  assert.deepEqual(cats('Late reports lose 5% per day.'), ['constraint']);
+  assert.deepEqual(cats('Calculators are not permitted.'), ['constraint'], 'strong cues count anywhere');
+});
+
+test('deadline language: dates, times, zones, events and anchors', () => {
+  const cases: [string, string][] = [
+    ['Upload your draft by Dec 20 at noon.', 'by Dec 20 at noon'],
+    ['Submit by 23:59 EST on 12/20.', 'by 23:59 EST on 12/20'],
+    ['Turn in your lab report on Friday.', 'on Friday'],
+    ['Read Chapter 4 before class.', 'before class'],
+    ['Push your code to the repository by 11:59 PM PT on Friday.', 'by 11:59 PM PT on Friday'],
+    ['Email the form no later than 20 December 2026.', 'no later than 20 December 2026'],
+    ['Post your reply by the end of the day.', 'by the end of the day'],
+    ['Finish the quiz within two days.', 'within two days'],
+    ['Bring the signed sheet at the start of lecture.', 'at the start of lecture'],
+  ];
+  for (const [s, when] of cases) assert.equal(whenOf(s), when, s);
+  assert.deepEqual(stepsOf('## Due Friday, December 20 at 11:59 p.m.\n\nWrite the essay.\n'),
+    ['deadline [Due Friday, December 20 at 11:59 p.m.]', 'action'], 'a heading can state a deadline');
+});
+
+test('not deadlines: the past, schedules and headings without "due"', () => {
+  assert.deepEqual(cats('Last Friday at 2 p.m. we started the unit.'), []);
+  assert.deepEqual(cats('Your instructor holds office hours on Wednesday at 2 p.m.'), []);
+  assert.deepEqual(stepsOf('## Week 3 on Friday\n\nNothing to do yet.\n'), [], 'a heading without due/deadline is a title');
+  assert.deepEqual(stepsOf('# Problem 5: Simplify, then evaluate\n'), [], 'headings never carry actions');
+});
+
+test('cross-subject prompts', () => {
+  assert.deepEqual(cats('Do not use external libraries other than NumPy.'), ['constraint']);
+  assert.deepEqual(cats('Your essay must be 1,000 to 1,200 words and use MLA format.'), ['constraint']);
+  assert.deepEqual(cats('Generative AI tools are not allowed on this assignment.'), ['constraint']);
+  assert.deepEqual(cats('Label each organelle and include a scale bar.'), ['action']);
+  assert.deepEqual(cats('Balance the equation and show the mole ratio.'), ['action']);
+  assert.deepEqual(cats('Run the test suite and commit your changes before Friday at noon.'), ['action', 'deadline']);
 });

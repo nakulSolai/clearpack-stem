@@ -1,6 +1,7 @@
 /**
  * Compiles the sample assignments into dist/packs/<name>.html plus a static index page.
- * Demo samples: src/samples/*.md except broken_math.md (the malformed-input demo) and heldout_* (never tuned on).
+ * Demo samples: src/samples/*.md except broken_math.md (the malformed-input demo), heldout_* (never tuned on)
+ * and dev_* (edge-case evaluation text, not a demo).
  * Run directly with `node scripts/packs.ts`.
  */
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -40,7 +41,7 @@ export async function loadSamples(dir: string = SAMPLES_DIR): Promise<Sample[]> 
   const read = async (f: string): Promise<string> => (await readFile(join(dir, f), 'utf8')).replace(/^\uFEFF/, '');
   const samples: Sample[] = [];
   for (const f of files) {
-    if (f === MALFORMED_DEMO || f.startsWith('heldout_')) continue;
+    if (f === MALFORMED_DEMO || f.startsWith('heldout_') || f.startsWith('dev_')) continue;
     samples.push({ name: basename(f, '.md'), kind: 'demo', source: join(dir, f), markdown: await read(f) });
   }
   if (samples.length === 0) samples.push({ name: 'fallback', kind: 'demo', source: 'built-in', markdown: FALLBACK_SAMPLE });

@@ -78,6 +78,10 @@ export function countWords(plain: string): number {
   return n;
 }
 
+const LIGATURES: Readonly<Record<string, string>> = {
+  '\uFB00': 'ff', '\uFB01': 'fi', '\uFB02': 'fl', '\uFB03': 'ffi', '\uFB04': 'ffl', '\uFB05': 'st', '\uFB06': 'st',
+};
+
 export interface NormalizedSource {
   readonly text: string;
   readonly truncated: boolean;
@@ -88,10 +92,15 @@ export interface NormalizedSource {
  * - CRLF and lone CR become LF;
  * - U+FFFC (our math placeholder), noncharacters, lone surrogates and C0 controls other than
  *   tab/LF become U+FFFD, so pasted rich text can't shift placeholder-to-math mapping;
- * - truncation to maxChars never splits a surrogate pair.
+ * - truncation to maxChars never splits a surrogate pair;
+ * - text pasted from PDFs, Word and web pages is cleaned: zero-width spaces, word joiners, stray BOMs and soft
+ *   hyphens are removed (they silently split words such as "Sub\u200Bmit"), and ligatures (U+FB00-FB06) become
+ *   plain letters ("\uFB01nd" -> "find"). Zero-width joiners stay: emoji and some scripts need them.
  */
 export function normalizeSource(source: string, maxChars: number): NormalizedSource {
   let t = source.replace(/\r\n?/g, '\n');
+  t = t.replace(/[\u200B\u2060\uFEFF\u00AD\u180E]/g, '');
+  t = t.replace(/[\uFB00-\uFB06]/g, (c) => LIGATURES[c] ?? c);
   t = t.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFC\uFDD0-\uFDEF\uFFFE\uFFFF]/g, '\uFFFD');
   // Lone surrogates -> U+FFFD (lib es2020 has no String.prototype.toWellFormed).
   t = t.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');

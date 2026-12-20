@@ -145,6 +145,14 @@ test('lists: what starts and ends them', () => {
   assert.deepEqual(inItem.items.map((it) => plain(it.runs)), ['Solve $x^2 = 4$']);
 });
 
+test('lists: bullet glyphs pasted from Word, PDFs and web pages start items', () => {
+  const r = parseMarkdown('\u2022 One\n\u25AA Two\n\u25CF Three\n\nAfter.\n');
+  assert.deepEqual(r.blocks.map((b) => b.kind), ['list', 'paragraph']);
+  const list = r.blocks[0];
+  assert.equal(list?.kind === 'list' && list.items.map((it) => seg(it.runs).join('')).join('|'), '-:One|-:Two|-:Three');
+  assert.equal(parseMarkdown('Price \u2022 not a list\n').blocks[0]?.kind, 'paragraph', 'a glyph mid-line is text');
+});
+
 test('thematic breaks', () => {
   assert.deepEqual(kinds(parse('---\n***\n* * *\n___\n--\n- - -')), ['rule', 'rule', 'rule', 'rule', 'paragraph', 'rule']);
   assert.deepEqual(kinds(parse('text\n---')), ['paragraph', 'rule']); // no setext headings

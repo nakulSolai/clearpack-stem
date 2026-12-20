@@ -2,17 +2,24 @@
  * Jargon lexicon for the glossary: 75 terms, each with an original plain-language definition (<= 25 words).
  * Matching is whole-word, case-insensitive unless an entry is caseSensitive, leftmost-longest, and never
  * crosses a math placeholder (U+FFFC). Pure; compiled once per lexicon.
+ * Wrong-sense guards: `notAfter` drops a match after a word that changes its meaning ("word limit", "time period",
+ * "protein synthesis"); `needsContext` marks everyday words whose technical sense only applies in a document that
+ * shows that domain (buildPack checks the document before defining them).
  */
 import type { LexiconEntry, LexiconMatcher, TermMatch } from './types.ts';
 import { MATH_PLACEHOLDER, normalizeKey } from './text.ts';
 
-const e = (id: string, term: string, domain: LexiconEntry['domain'], definition: string, variants: readonly string[] = []): LexiconEntry =>
-  ({ id, term, variants, definition, domain });
+type Guards = Pick<LexiconEntry, 'notAfter' | 'needsContext'>;
+const e = (id: string, term: string, domain: LexiconEntry['domain'], definition: string, variants: readonly string[] = [], guards: Guards = {}): LexiconEntry =>
+  ({ id, term, variants, definition, domain, ...guards });
+/** Everyday words that also have a technical sense: defined only where the document shows the domain. */
+const CONTEXT: Guards = { needsContext: true };
 
 export const LEXICON: readonly LexiconEntry[] = [
   // ── academic: words that say what kind of thinking a task wants ──
   e('synthesize', 'synthesize', 'academic', 'Combine results or ideas from several places into one connected argument, instead of listing them one after another.',
-    ['synthesise', 'synthesizes', 'synthesizing', 'synthesized', 'synthesis']),
+    ['synthesise', 'synthesizes', 'synthesizing', 'synthesized', 'synthesis'],
+    { notAfter: ['protein', 'chemical', 'organic', 'dna', 'rna', 'peptide', 'total', 'asymmetric', 'speech'] }),
   e('methodology', 'methodology', 'academic', 'Your overall plan for collecting and analyzing data, plus the reasons that plan suits the question.', ['methodologies']),
   e('empirical', 'empirical', 'academic', 'Based on measurements or observations you actually make, not on theory alone.', ['empirically']),
   e('quantify', 'quantify', 'academic', 'Express something as a number, ideally with units and an uncertainty.',
@@ -83,8 +90,9 @@ export const LEXICON: readonly LexiconEntry[] = [
   e('subinterval', 'subinterval', 'math', 'One of the smaller pieces an interval is cut into, for example the rectangle widths in a Riemann sum.', ['subintervals']),
   e('indeterminate-form', 'indeterminate form', 'math', 'An expression such as 0/0 that has no set value, so the limit needs more work, such as factoring.',
     ['indeterminate forms']),
-  e('limit', 'limit', 'math', 'The value a function\'s output gets closer and closer to as the input approaches a particular number.', ['limits']),
-  e('derivative', 'derivative', 'math', 'How fast a function is changing at a point: the slope of its tangent line there.', ['derivatives']),
+  e('limit', 'limit', 'math', 'The value a function\'s output gets closer and closer to as the input approaches a particular number.', ['limits'],
+    { ...CONTEXT, notAfter: ['word', 'page', 'time', 'character', 'credit', 'size', 'file', 'speed', 'age', 'length', 'upload', 'attempt', 'submission', 'slide', 'late'] }),
+  e('derivative', 'derivative', 'math', 'How fast a function is changing at a point: the slope of its tangent line there.', ['derivatives'], CONTEXT),
   e('differentiable', 'differentiable', 'math', 'Having a derivative at that point. The graph is smooth there, with no corner, jump or break.', ['differentiability']),
   e('instantaneous-rate', 'instantaneous rate of change', 'math', 'How fast a quantity is changing at one exact moment. It equals the derivative.',
     ['instantaneous rate', 'instantaneous rates of change']),
@@ -92,28 +100,32 @@ export const LEXICON: readonly LexiconEntry[] = [
     ['average rate', 'average rates of change']),
   e('secant-line', 'secant line', 'math', 'A straight line drawn through two points on a curve.', ['secant lines']),
   e('tangent-line', 'tangent line', 'math', 'A straight line that touches a curve at one point and has the same slope as the curve there.', ['tangent lines']),
-  e('interval', 'interval', 'math', 'All the numbers between two endpoints, such as every x from 1 to 4.', ['intervals']),
+  e('interval', 'interval', 'math', 'All the numbers between two endpoints, such as every x from 1 to 4.', ['intervals'], CONTEXT),
   e('geometric-series', 'geometric series', 'math', 'A sum in which each term is the previous term times the same fixed number, called the ratio.'),
   e('partial-sum', 'partial sum', 'math', 'The total of only the first few terms of a series.', ['partial sums']),
   e('nested-fraction', 'nested fraction', 'math', 'A fraction with another fraction inside its numerator or denominator.',
     ['nested fractions', 'complex fraction', 'complex fractions']),
-  e('numerator', 'numerator', 'math', 'The top part of a fraction.', ['numerators']),
-  e('denominator', 'denominator', 'math', 'The bottom part of a fraction. It can never be zero.', ['denominators']),
-  e('domain', 'domain', 'math', 'All the input values a function accepts. Values that would mean dividing by zero are left out.', ['domains']),
+  e('numerator', 'numerator', 'math', 'The top part of a fraction.', ['numerators'], CONTEXT),
+  e('denominator', 'denominator', 'math', 'The bottom part of a fraction. It can never be zero.', ['denominators'], CONTEXT),
+  e('domain', 'domain', 'math', 'All the input values a function accepts. Values that would mean dividing by zero are left out.', ['domains'],
+    { ...CONTEXT, notAfter: ['public', 'web', 'internet', 'knowledge', 'cognitive', 'affective', 'subject', 'application', 'email'] }),
   e('factor', 'factor', 'math', 'To rewrite an expression as a product of simpler pieces; each piece is called a factor.',
-    ['factors', 'factoring', 'factored', 'factorize', 'factorise', 'factorization']),
+    ['factors', 'factoring', 'factored', 'factorize', 'factorise', 'factorization'],
+    { ...CONTEXT, notAfter: ['key', 'major', 'main', 'risk', 'deciding', 'contributing', 'important', 'human', 'critical', 'limiting', 'impact', 'social', 'environmental', 'economic', 'safety'] }),
   e('substitution', 'substitution', 'math', 'Replacing a variable with a number or another expression.',
-    ['substitute', 'substitutes', 'substituting', 'substituted']),
+    ['substitute', 'substitutes', 'substituting', 'substituted'], CONTEXT),
   e('exact-value', 'exact value', 'math', 'A value written precisely, such as √3 or 5/2, instead of a rounded decimal.',
     ['exact values', 'exact answer', 'exact answers', 'exact form']),
   e('real-solution', 'real solution', 'math', 'A solution that is an ordinary number on the number line, not an imaginary number.',
-    ['real solutions', 'real root', 'real roots']),
+    ['real solutions', 'real root', 'real roots'], CONTEXT),
 
   // ── physics ──
-  e('period', 'period', 'physics', 'The time one complete back-and-forth swing or cycle takes.', ['periods']),
+  e('period', 'period', 'physics', 'The time one complete back-and-forth swing or cycle takes.', ['periods'],
+    { ...CONTEXT, notAfter: ['time', 'class', 'grace', 'trial', 'waiting', 'review', 'comment', 'study', 'lab', 'probation', 'late', 'submission', 'reading', 'transition', 'historical', 'week', 'day', 'month', 'year', 'semester', 'term', 'quarter', 'exam', 'testing', 'free'] }),
   e('propagated-uncertainty', 'propagated uncertainty', 'physics', 'The uncertainty in a calculated result, worked out from the uncertainties of the measurements that went into it.',
     ['propagation of uncertainty', 'uncertainty propagation', 'error propagation', 'propagated error']),
-  e('uncertainty', 'uncertainty', 'physics', 'How far a measured value might be from the true value, usually written as plus or minus an amount.', ['uncertainties']),
+  e('uncertainty', 'uncertainty', 'physics', 'How far a measured value might be from the true value, usually written as plus or minus an amount.', ['uncertainties'],
+    { ...CONTEXT, notAfter: ['economic', 'political', 'social', 'policy', 'emotional', 'financial'] }),
   e('relative-uncertainty', 'relative uncertainty', 'physics', 'The uncertainty divided by the measured value, often written as a percentage.',
     ['relative uncertainties', 'fractional uncertainty', 'percent uncertainty']),
   e('small-angle', 'small-angle approximation', 'physics', 'Treating the sine of a small angle as the angle itself (in radians), which makes the pendulum formula simple.',
@@ -147,7 +159,9 @@ const keyPattern = (key: string): string => key.split(' ').map(escapeRegex).join
 export function compileLexicon(entries: readonly LexiconEntry[]): LexiconMatcher {
   const byKey = new Map<string, LexiconEntry>();
   const caseSensitiveKeys = new Set<string>();
+  const notAfter = new Map<string, ReadonlySet<string>>();
   for (const entry of entries) {
+    if (entry.notAfter && entry.notAfter.length > 0) notAfter.set(entry.id, new Set(entry.notAfter.map((w) => w.toLowerCase())));
     for (const form of [entry.term, ...entry.variants]) {
       const key = normalizeKey(form);
       if (key === '' || byKey.has(key)) continue;
@@ -159,7 +173,18 @@ export function compileLexicon(entries: readonly LexiconEntry[]): LexiconMatcher
   const keys = [...byKey.keys()].sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
   const body = keys.length === 0 ? '(?!)' : keys.map(keyPattern).join('|');
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}_-])(?:${body})(?![\\p{L}\\p{N}_])`, 'giu');
-  return { pattern, byKey, caseSensitiveKeys };
+  return { pattern, byKey, caseSensitiveKeys, notAfter };
+}
+
+/** The lowercase word just before `index` (letters only), skipping spaces and one hyphen: "two-week period" -> "week". */
+function previousWord(text: string, index: number): string {
+  let k = index;
+  while (k > 0 && /\s/.test(text.charAt(k - 1))) k--;
+  let end = k;
+  let start = k;
+  while (start > 0 && /\p{L}/u.test(text.charAt(start - 1))) start--;
+  if (start === end && k > 0 && text.charAt(k - 1) === '-') { end = k - 1; start = end; while (start > 0 && /\p{L}/u.test(text.charAt(start - 1))) start--; }
+  return text.slice(start, end).toLowerCase();
 }
 
 /** Term matches in `text`, in order, non-overlapping. A match never contains the math placeholder. */
@@ -177,6 +202,8 @@ export function findTerms(text: string, matcher: LexiconMatcher): readonly TermM
       const entry = matcher.byKey.get(normalizeKey(raw));
       if (!entry) continue;
       if (entry.caseSensitive && !matcher.caseSensitiveKeys.has(raw.replace(/\s+/g, ' '))) continue;
+      const blocked = matcher.notAfter.get(entry.id);
+      if (blocked && blocked.has(previousWord(text, m.index))) continue;
       out.push({ entryId: entry.id, start: m.index, end: m.index + raw.length, text: raw });
     }
   } finally {

@@ -52,6 +52,15 @@ test('whitespace inside a term may be any run of spaces', () => {
   assert.deepEqual(terms('the  definite\tintegral'), ['definite-integral:definite\tintegral']);
 });
 
+test('wrong-sense guards: a preceding word that changes the meaning cancels the match', () => {
+  assert.deepEqual(terms('the word limit and the time limit'), []);
+  assert.deepEqual(terms('a two-week period, a class period'), []);
+  assert.deepEqual(terms('in the public domain; a key factor'), []);
+  assert.deepEqual(terms('protein synthesis and economic uncertainty'), []);
+  assert.deepEqual(terms('the limit and the period'), ['limit:limit', 'period:period'], 'unguarded uses still match');
+  for (const e of LEXICON) for (const w of e.notAfter ?? []) assert.equal(w, w.toLowerCase(), `${e.id}: "${w}" is lowercase`);
+});
+
 test('a case-sensitive entry only matches its exact spelling', () => {
   assert.deepEqual(terms('Use APA style.'), ['apa-style:APA style']);
   assert.deepEqual(terms('use apa style'), []);

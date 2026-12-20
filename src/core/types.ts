@@ -126,8 +126,15 @@ export interface LexiconEntry {
   readonly id: string; readonly term: string; readonly variants: readonly string[];
   readonly definition: string;            // original plain language, <= 25 words
   readonly domain: LexiconDomain; readonly caseSensitive?: true;
+  /** Amendment (robustness pass): a match right after one of these words means something else ("word limit"). */
+  readonly notAfter?: readonly string[];
+  /** Amendment: an everyday word with a technical sense; defined only in documents that show this domain. */
+  readonly needsContext?: true;
 }
-export interface LexiconMatcher { readonly pattern: RegExp; readonly byKey: ReadonlyMap<string, LexiconEntry>; readonly caseSensitiveKeys: ReadonlySet<string> } // never in PackDocument
+export interface LexiconMatcher {   // never in PackDocument
+  readonly pattern: RegExp; readonly byKey: ReadonlyMap<string, LexiconEntry>; readonly caseSensitiveKeys: ReadonlySet<string>;
+  readonly notAfter: ReadonlyMap<string, ReadonlySet<string>>;   // entry id -> lowercase preceding words that cancel a match
+}
 export interface TermMatch { readonly entryId: string; readonly start: number; readonly end: number; readonly text: string }
 export interface GlossaryHit { readonly id: GlossaryHitId; readonly entryId: string; readonly sentenceId: SentenceId; readonly start: number; readonly end: number; readonly text: string; readonly first: boolean }
 export interface GlossaryUse { readonly entryId: string; readonly term: string; readonly definition: string; readonly hitIds: readonly GlossaryHitId[] }

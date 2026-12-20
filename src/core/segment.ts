@@ -7,7 +7,7 @@
 import type { SourceSpan } from './types.ts';
 
 /** Never end a sentence: titles, Latin and weekday abbreviations ("Dr. Smith", "e.g. Newton", "Fri. Dec. 20"). */
-const NEVER_END = ['dr.', 'mr.', 'mrs.', 'ms.', 'prof.', 'e.g.', 'i.e.', 'cf.', 'vs.', 'approx.', 'ca.', 'resp.',
+const NEVER_END = ['dr.', 'mr.', 'mrs.', 'ms.', 'prof.', 'e.g.', 'i.e.', 'cf.', 'vs.', 'approx.', 'ca.', 'resp.', 'al.', 'incl.', 'esp.', 'viz.',
   'mon.', 'tue.', 'tues.', 'wed.', 'thu.', 'thur.', 'thurs.', 'fri.'];
 /** Usually precede a number ("Fig. 2", "No. 3", "p. 45", "Dec. 20"): no break before a digit. */
 const NUMBER_PREFIX = ['no.', 'nos.', 'p.', 'pp.', 'fig.', 'figs.', 'eq.', 'eqs.', 'ex.', 'ch.', 'sec.', 'vol.', 'ref.',
@@ -22,7 +22,8 @@ const NUMBERED = new Set(NUMBER_PREFIX);
 
 const TERMINAL = /[.!?\u2026]/;
 const CLOSER = /["')\]}\u201D\u2019\u00BB]/;
-const STARTER = /[\p{Lu}\p{Lt}\p{Nd}"'\u201C\u2018\u00AB\uFFFC]/u;
+/** Characters that can open a sentence; "(" and "[" cover enumerators like "(b)", bullets cover pasted inline lists. */
+const STARTER = /[\p{Lu}\p{Lt}\p{Nd}"'\u201C\u2018\u00AB\uFFFC(\[\u2022\u25E6\u25AA\u25CF\u25BA]/u;
 const isSpace = (c: string): boolean => c !== '' && /\s/.test(c);
 
 /** Trimmed sentence spans, in order, covering every non-space character of `plain`. */
@@ -61,7 +62,9 @@ function breaksAfter(text: string, i: number, termEnd: number, end: number): boo
   if (termEnd - i > 1 || text.charAt(i) !== '.') return true;
   const word = wordBefore(text, i);
   if (NEVER.has(word)) return false;
-  return !(NUMBERED.has(word) && /\p{Nd}/u.test(next));
+  // "Fig. 2" and "Eq. (3)": a numbered abbreviation never ends before a number, bracketed or not.
+  const numberAt = next === '(' || next === '[' ? text.charAt(k + 1) : next;
+  return !(NUMBERED.has(word) && /\p{Nd}/u.test(numberAt));
 }
 
 /** The lowercased word ending at the period text[i], without leading brackets or quotes ("(e.g." -> "e.g."). */

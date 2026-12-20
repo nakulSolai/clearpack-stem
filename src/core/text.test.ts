@@ -45,6 +45,13 @@ test('normalizeSource fixes line endings, placeholders, noncharacters and lone s
   assert.equal(normalizeSource('\uD83F\uDFFE', 100).text, '\uFFFD'); // U+1FFFE noncharacter
 });
 
+test('normalizeSource cleans text pasted from PDFs, Word and web pages', () => {
+  assert.equal(normalizeSource('Sub\u200Bmit the re\u00ADport\u2060 now\uFEFF.', 100).text, 'Submit the report now.');
+  assert.equal(normalizeSource('\uFB01nd the \uFB02ux, e\uFB00ort, o\uFB03ce', 100).text, 'find the flux, effort, office');
+  assert.equal(normalizeSource('family \u{1F468}\u200D\u{1F469}\u200D\u{1F467} stays', 100).text, 'family \u{1F468}\u200D\u{1F469}\u200D\u{1F467} stays', 'ZWJ emoji kept');
+  assert.equal(normalizeSource('11:59\u202Fp.m.\u00A0ET', 100).text, '11:59\u202Fp.m.\u00A0ET', 'visible spaces are kept');
+});
+
 test('normalizeSource truncates on a code point boundary', () => {
   const r = normalizeSource('ab😀cd', 3); // cutting at 3 would split the surrogate pair
   assert.equal(r.text, 'ab');

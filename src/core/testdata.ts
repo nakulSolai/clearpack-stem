@@ -21,6 +21,10 @@ export const MALFORMED_CASES: readonly CorpusCase[] = [
   // One ~50 KB paragraph of short sentences. Linear sentence splitting exports it in about 250 ms;
   // the old per-sentence rescan of every run took over a second (pack.test.ts times a 100 KB one).
   { name: 'long-paragraph-math', markdown: 'A $x$. '.repeat(7_200) },
+  // PromptClear and glossary worst cases: every word an anchor, thousands of dated bullets, ambiguous terms everywhere.
+  { name: 'anchor-flood', markdown: 'by on at before until due '.repeat(7_000) },
+  { name: 'bullet-flood', markdown: '\u2022 Submit part (a) by Friday, Dec 11 at 11:59 PM ET.\n'.repeat(3_500) },
+  { name: 'glossary-flood', markdown: 'The word limit, the time period and the derivative of the limit. '.repeat(3_000) },
   { name: 'long-paragraph-emphasis', markdown: 'A *b* c. '.repeat(5_600) },
 ];
 

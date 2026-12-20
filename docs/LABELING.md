@@ -2,7 +2,9 @@
 
 Hand labels live next to each sample as `src/samples/<name>.labels.json`. They are the ground truth for
 `npm run eval:prompt`. The three in-sample label files were written **before any PromptClear rule existed**.
-The held-out file (`heldout_prompt.md` + labels) was written by the project owner and is never used to tune rules.
+The held-out file (`heldout_prompt.md` + labels) was written by the project owner. The `dev_edge_cases` file
+(split `dev`) holds messy real-world phrasing (pasted bullets, PDF artifacts, passive and heading deadlines,
+descriptive distractors); its labels were written before the rule changes they measure.
 
 ## Unit and categories
 
@@ -12,10 +14,11 @@ math is not a sentence). A sentence gets zero or more of three labels.
 **action**: the sentence tells the reader to do a task they will hand in or be checked on.
 - Yes: imperatives ("Combine your solutions...", "Pre-lab: answer the three questions..."); directives with
   the reader as the subject ("you will design...", "each person must write up..."); questions in a list of
-  exercises (they are tasks to answer).
+  exercises (they are tasks to answer); a passive hand-in step ("All data must be submitted to the portal").
 - No: learning objectives ("you should be able to compute"); expository imperatives in explanations
   ("Suppose...", "Notice that...", "Let f(x) = ...", "imagine..."); what the instructor or course does;
-  optional activities; past events.
+  optional or extra-credit activities; past events; a bare prohibition ("Don't report more than two figures"
+  is a constraint only).
 
 **constraint**: the sentence sets a rule or limit on how the work is done, written, handed in or graded.
 - (a) amount or size limits: word, page or sentence counts; at least / at most / minimum / up to N;
@@ -31,7 +34,9 @@ math is not a sentence). A sentence gets zero or more of three labels.
 **deadline**: the sentence gives a time by which the reader must do or hand in something, or a cutoff after
 which work is refused: a weekday, date, clock time, relative time ("within 48 hours") or course event
 ("before your scheduled lab session begins").
-- Not deadlines: office hours and other schedules, past events, years, and step orders.
+- Not deadlines: office hours and other schedules, optional sessions, past events, years, and step orders.
+- A heading never carries an action or a constraint, but a heading that states a due time ("Due Friday at 5 p.m.")
+  carries a deadline.
 - `when` records the deadline phrase verbatim, for side-by-side comparison only (it is not scored).
 
 A sentence can carry any combination of labels. A borderline call gets a `note`.

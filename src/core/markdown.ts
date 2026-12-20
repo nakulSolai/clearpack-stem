@@ -33,7 +33,8 @@ const MSG_FALLBACK = 'This text could not be read as Markdown, so it is shown as
 
 const HEADING = /^#{1,6}(?=[ \t]|$)/;
 const RULE = /^(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/;
-const MARKER = /^([-*+]|(\d{1,9})[.)])[ \t]+/;
+/** List markers: "-", "*", "+", "1." / "1)", and bullet glyphs pasted from Word, PDFs and web pages. */
+const MARKER = /^([-*+\u2022\u25E6\u25AA\u25AB\u2023\u25CF\u25CB\u25A0\u25A1\u25BA\u27A2\u2043]|(\d{1,9})[.)])[ \t]+/;
 const ESCAPABLE = /^[!-\/:-@\[-`{-~]$/;
 const HTMLISH = /<[A-Za-z\/!?]/;
 

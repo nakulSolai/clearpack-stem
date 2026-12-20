@@ -1,0 +1,160 @@
+{
+  "sample": "dev_edge_cases.md",
+  "split": "dev",
+  "labeledBy": "Claude, written after the robustness audit and before any v2 rule change (2026-12-19)",
+  "guide": "docs/LABELING.md",
+  "sentences": [
+    {
+      "quote": "Chem 110 Lab Report 2: Reaction Rates",
+      "labels": []
+    },
+    {
+      "quote": "Synthetic edge-case sample for ClearPack STEM testing",
+      "labels": []
+    },
+    {
+      "quote": "Background",
+      "labels": []
+    },
+    {
+      "quote": "Early chemists judged reaction rates by eye",
+      "labels": [],
+      "note": "descriptive \"rather than\""
+    },
+    {
+      "quote": "Light sources near the bench",
+      "labels": [],
+      "note": "descriptive \"sources\""
+    },
+    {
+      "quote": "There is no single formula",
+      "labels": [],
+      "note": "descriptive \"no\""
+    },
+    {
+      "quote": "Last Tuesday at 3 p.m. we titrated",
+      "labels": [],
+      "note": "past event"
+    },
+    {
+      "quote": "Protein synthesis is not covered",
+      "labels": [],
+      "note": "glossary sense distractor"
+    },
+    {
+      "quote": "What to hand in",
+      "labels": []
+    },
+    {
+      "quote": "Be sure to label both axes",
+      "labels": [
+        "action",
+        "constraint"
+      ],
+      "note": "pasted bullet; \"with units\""
+    },
+    {
+      "quote": "Remember to cite every source",
+      "labels": [
+        "action",
+        "constraint"
+      ]
+    },
+    {
+      "quote": "Turn in your lab report on Friday",
+      "labels": [
+        "action",
+        "deadline"
+      ],
+      "when": "on Friday, December 11 at 11:59 PM ET"
+    },
+    {
+      "quote": "All raw data must be submitted to the course portal",
+      "labels": [
+        "action",
+        "constraint",
+        "deadline"
+      ],
+      "when": "by 23:59 EST on 12/9",
+      "note": "passive hand-in step"
+    },
+    {
+      "quote": "late the average rate for each trial",
+      "labels": [
+        "action"
+      ],
+      "note": "\"(a)\" item; the source has a zero-width space inside \"Calculate\""
+    },
+    {
+      "quote": "(b) Explain why the rate changes",
+      "labels": [
+        "action"
+      ]
+    },
+    {
+      "quote": "Read Chapter 4 before class on Monday",
+      "labels": [
+        "action",
+        "deadline"
+      ],
+      "when": "before class on Monday"
+    },
+    {
+      "quote": "report more than two significant figures",
+      "labels": [
+        "constraint"
+      ],
+      "note": "curly apostrophe; PDF ligature in \"final\"; a bare prohibition"
+    },
+    {
+      "quote": "Your discussion should be no longer than one page",
+      "labels": [
+        "constraint"
+      ]
+    },
+    {
+      "quote": "Generative AI tools are not allowed",
+      "labels": [
+        "constraint"
+      ]
+    },
+    {
+      "quote": "Reports received after the deadline lose 5% per day",
+      "labels": [
+        "constraint",
+        "deadline"
+      ],
+      "when": "once grades are posted on December 18"
+    },
+    {
+      "quote": "Optional: attend the review session",
+      "labels": [],
+      "note": "optional"
+    },
+    {
+      "quote": "Extra credit is available",
+      "labels": [],
+      "note": "optional"
+    },
+    {
+      "quote": "You will not be graded on spelling",
+      "labels": [],
+      "note": "grading information, not a rule to follow"
+    },
+    {
+      "quote": "Due Friday, December 11 at 11:59 PM ET",
+      "labels": [
+        "deadline"
+      ],
+      "when": "Due Friday, December 11 at 11:59 PM ET",
+      "note": "a heading that states a due time"
+    },
+    {
+      "quote": "The page limit covers the discussion only",
+      "labels": [
+        "constraint"
+      ],
+      "note": "\"page limit\" and \"time period\" are not calculus or pendulum terms"
+    }
+  ]
+}

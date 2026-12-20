@@ -484,6 +484,11 @@ Exactly one try/catch wraps the pipeline. On an internal error it returns a one-
 - Phase 3 (glossary): terms become `TermRun`s only when the whole term lies inside one text run; headings are skipped
   unless `glossaryInHeadings`. The lexicon holds all 75 terms (none cut).
 - Phase 3 (evaluation): labels and protocol in docs/LABELING.md; the frozen held-out result in docs/PROMPT_EVAL.md.
+- Robustness pass (PromptClear v2): `categorize(cues, signals?)` and `deadlinePhrases(cues, signals?)` take
+  `SentenceSignals { workContext, optional, heading }`; `signalsOf(plain)` is exported. Headings are analyzed but carry
+  only "due"/"deadline" phrases. `LexiconEntry` gains `notAfter` and `needsContext`; `LexiconMatcher` gains `notAfter`.
+  `normalizeSource` removes U+200B/U+2060/U+FEFF/U+00AD/U+180E and expands U+FB00-FB06 ligatures. Markdown list markers
+  include pasted bullet glyphs. A `dev` label split (dev_* samples, excluded from demo packs) holds edge cases.
 
 ## 6. Key decisions
 | Area | Chosen | Why | Rejected |

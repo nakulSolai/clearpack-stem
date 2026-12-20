@@ -12,6 +12,14 @@ test('splits after . ! ? followed by space and a capital, digit, quote or the en
   assert.deepEqual(split('Wait... Then go. Really?! Yes.'), ['Wait...', 'Then go.', 'Really?!', 'Yes.']);
 });
 
+test('enumerators and pasted bullets start sentences; numbered abbreviations and "et al." do not end them', () => {
+  assert.deepEqual(split('(a) Find x. (b) Explain why.'), ['(a) Find x.', '(b) Explain why.']);
+  assert.deepEqual(split('Done. [Note] Next.'), ['Done.', '[Note] Next.']);
+  assert.deepEqual(split('Submit it. \u2022 Then rest.'), ['Submit it.', '\u2022 Then rest.']);
+  assert.deepEqual(split('Use Eq. (3) here. See Fig. [2] too.'), ['Use Eq. (3) here.', 'See Fig. [2] too.']);
+  assert.deepEqual(split('Smith et al. Found it. Cite it.'), ['Smith et al. Found it.', 'Cite it.']);
+});
+
 test('the deadline sentence: a time abbreviation can end a sentence', () => {
   assert.deepEqual(split('Submit it by Friday at 11:59 p.m. Late work loses 10%.'), ['Submit it by Friday at 11:59 p.m.', 'Late work loses 10%.']);
   assert.deepEqual(split('Meet at 9 a.m. on Monday. Bring a calculator.'), ['Meet at 9 a.m. on Monday.', 'Bring a calculator.']);
