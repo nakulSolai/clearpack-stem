@@ -128,7 +128,7 @@ async function verify(): Promise<number> {
     const doc = buildPack(p.markdown);
     const sentenceIds = new Set(allSentences(doc).map((x) => x.id));
     for (const st of doc.prompt.steps) {
-      if (!sentenceIds.has(st.sentenceId) || !html.includes(`id="${st.sentenceId}"`)) fail('prompt-links', p.name, `step ${st.id} points at missing sentence ${st.sentenceId}`);
+      if (st.sentenceId === null || !sentenceIds.has(st.sentenceId) || !html.includes(`id="${st.sentenceId}"`)) fail('prompt-links', p.name, `step ${st.id} points at missing sentence ${st.sentenceId}`);
     }
     for (const it of doc.prompt.items) {
       if (!doc.prompt.steps.some((st) => st.itemIds.includes(it.id) && st.sentenceId === it.sentenceId)) fail('prompt-links', p.name, `item ${it.id} has no step`);

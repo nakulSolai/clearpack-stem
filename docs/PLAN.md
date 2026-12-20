@@ -505,6 +505,16 @@ Exactly one try/catch wraps the pipeline. On an internal error it returns a one-
   holds the tree's name and a breadcrumb span that runtime.ts fills in; a clean equation ends with a collapsed LaTeX
   source `<details>` (skipped when the warning already shows the LaTeX). CSS custom properties are `--cp-*`.
   `verify:pack` fails when the viewer JS (10,000 B) or CSS (8,000 B) is over budget.
+- Phase 4B (Studio): `PromptStep.sentenceId` is `SentenceId | null`; null only for a step the author adds in the Studio.
+  `src/core/stepEdits.ts` (pure) has `applyStepEdits(doc, { exclude, rewrite, add })`, keyed by each step's original
+  wording so edits survive live re-analysis; with no edits it returns the same object, so an unedited download is
+  byte-identical to `npm run build`. Edited checklists get a new `packId` (fresh saved progress) and renumbered steps;
+  an added step renders with no `data-cp-src` and no link. `checklistText(doc)` is the plain-text copy.
+  `src/studio/meter.ts`: `MeterModel.staticCheck = { externalRefs }` (counted per tag); the baseline is optional and
+  empty until the author enters all four fields. `src/studio/compare.ts`: an illustrative flat reading beside the
+  shipped MathTree reading. The Studio (`dist/studio/index.html`, one script, one style, hash CSP) bakes in the viewer
+  assets and samples; its CSP also lists the viewer's hashes because a srcdoc preview inherits the parent's policy.
+  `npm run serve:dist` serves `dist/` on localhost (204 for /favicon.ico).
 
 ## 6. Key decisions
 | Area | Chosen | Why | Rejected |

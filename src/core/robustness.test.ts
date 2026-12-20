@@ -36,7 +36,8 @@ function checkInvariants(doc: PackDocument, label: string): void {
   }
   const itemIds = new Set(doc.prompt.items.map((i) => i.id));
   for (const st of doc.prompt.steps) {
-    assert.ok(byId.has(st.sentenceId), `${label}: step ${st.id} has a sentence`);
+    // buildPack never makes a step without a sentence; only Studio edits do (stepEdits.ts).
+    assert.ok(st.sentenceId !== null && byId.has(st.sentenceId), `${label}: step ${st.id} has a sentence`);
     assert.ok(st.itemIds.length > 0 && st.itemIds.every((id) => itemIds.has(id)), `${label}: step ${st.id} items exist`);
   }
   for (const it of doc.prompt.items) {

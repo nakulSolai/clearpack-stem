@@ -153,7 +153,7 @@ test('links go both ways: each step to its sentence, each step sentence back to 
   for (const st of doc.prompt.steps) {
     assert.ok(html.includes(`href="#${st.sentenceId}"`), st.id);
     const sentence = html.slice(html.indexOf(`<span id="${st.sentenceId}" class="cp-s"`));
-    assert.ok(sentence.includes(`<a class="cp-back" href="#${st.id}">Step ${st.id.slice(1)}</a></span>`), st.sentenceId);
+    assert.ok(sentence.includes(`<a class="cp-back" href="#${st.id}">Step ${st.id.slice(1)}</a></span>`), String(st.sentenceId));
   }
   assert.equal(count(html, 'class="cp-back"'), doc.prompt.steps.length);
   assert.deepEqual(markupFindings(html), []);

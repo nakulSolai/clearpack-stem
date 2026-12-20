@@ -1,5 +1,6 @@
 /**
- * WCAG contrast of every theme, read straight from src/viewer/pack.css (the single source of the colours).
+ * WCAG contrast of every theme, read straight from src/viewer/pack.css and src/studio/studio.css (the single
+ * sources of the colours).
  * Text: >= 7:1 (AAA) on the page background and on the highlight (a :target sentence, an open definition, the
  * focused tree label). Non-text: focus rings and highlight outlines >= 3:1 against what they sit next to.
  */
@@ -8,18 +9,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const CSS = readFileSync(new URL('../viewer/pack.css', import.meta.url), 'utf8');
+const STUDIO_CSS = readFileSync(new URL('../studio/studio.css', import.meta.url), 'utf8');
 const VARS = ['fg', 'bg', 'muted', 'link', 'focus', 'warn', 'mark', 'line'] as const;
 type Palette = Readonly<Record<(typeof VARS)[number], string>>;
 
-/** The declarations of the first rule whose selector is exactly `selector`. */
-function palette(selector: string): Palette {
-  const at = CSS.indexOf(`${selector} {`);
-  assert.ok(at >= 0, `pack.css has no "${selector} {" block`);
-  const body = CSS.slice(at, CSS.indexOf('}', at));
+/** The declarations of the first rule whose selector is exactly `selector` (variables named --<prefix>-<name>). */
+function palette(selector: string, css = CSS, prefix = 'cp'): Palette {
+  const at = css.indexOf(`${selector} {`);
+  assert.ok(at >= 0, `no "${selector} {" block`);
+  const body = css.slice(at, css.indexOf('}', at));
   const out: Record<string, string> = {};
   for (const name of VARS) {
-    const m = new RegExp(`--cp-${name}:\\s*(#[0-9a-fA-F]{3,6})\\b`).exec(body);
-    assert.ok(m?.[1], `${selector} sets --cp-${name}`);
+    const m = new RegExp(`--${prefix}-${name}:\\s*(#[0-9a-fA-F]{3,6})\\b`).exec(body);
+    assert.ok(m?.[1], `${selector} sets --${prefix}-${name}`);
     out[name] = m[1];
   }
   return out as Palette;
@@ -86,4 +88,33 @@ test('Spotlight Mode dims with colour, never opacity, and keeps the dimmed math 
   assert.ok(/\.cp-spot math \{ color: var\(--cp-muted\); \}/.test(CSS));
   assert.ok(/\.cp-spot \.cp-hl \{ color: var\(--cp-fg\); \}/.test(CSS));
   assert.ok(!/opacity\s*:/.test(CSS), 'an opacity declaration on a parent would also dim the focused child');
+});
+
+// ── the Studio holds itself to the same bar ──
+const STUDIO_THEMES: readonly (readonly [string, string])[] = [['Studio light', ':root'], ['Studio dark', '  :root']];
+
+for (const [name, selector] of STUDIO_THEMES) {
+  test(`${name}: text >= 7:1 on the page and the highlight; focus, borders and meter bars >= 3:1`, () => {
+    const p = palette(selector, STUDIO_CSS, 'st');
+    for (const text of ['fg', 'muted', 'link', 'warn'] as const) {
+      const r = contrast(p[text], p.bg);
+      assert.ok(r >= 7, `${name}: --st-${text} ${p[text]} on --st-bg ${p.bg} is ${r.toFixed(2)}:1`);
+    }
+    // The primary button, the drag-over box and the highlight all put text on --st-mark.
+    for (const text of ['fg', 'link'] as const) {
+      const r = contrast(p[text], p.mark);
+      assert.ok(r >= 7, `${name}: --st-${text} ${p[text]} on --st-mark ${p.mark} is ${r.toFixed(2)}:1`);
+    }
+    for (const [label, a, b] of [['focus ring on the page', p.focus, p.bg], ['focus ring on the highlight', p.focus, p.mark],
+      ['borders and inputs', p.line, p.bg], ['meter bar fill', p.focus, p.bg]] as const) {
+      const r = contrast(a, b);
+      assert.ok(r >= 3, `${name}: ${label} is ${r.toFixed(2)}:1`);
+    }
+  });
+}
+
+test('the Studio has no opacity tricks or external resources in its styles', () => {
+  const rules = STUDIO_CSS.replace(/\/\*[\s\S]*?\*\//g, '');   // comments may mention what is banned
+  assert.ok(!/opacity\s*:/.test(rules));
+  assert.ok(!/url\s*\(|@import/i.test(rules));
 });

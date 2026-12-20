@@ -37,7 +37,7 @@ function contextOf(doc: PackDocument): Ctx {
   return {
     math: lookup(doc),
     defs: new Map(doc.glossary.map((g) => [g.entryId, g] as const)),
-    stepOf: new Map(doc.prompt.steps.map((st) => [st.sentenceId, st.id] as const)),
+    stepOf: new Map(doc.prompt.steps.flatMap((st) => (st.sentenceId === null ? [] : [[st.sentenceId, st.id] as const]))),
   };
 }
 
@@ -171,9 +171,11 @@ function stepRow(st: PromptStep): string {
   const due = st.categories.includes('deadline') && st.when !== null
     ? ` <span class="cp-due"><b class="cp-k">${STEP_LABEL.deadline}</b> ${escapeHtml(st.when)}</span>` : '';
   // An explicit value keeps the number right when one-step mode hides the other rows (hidden rows do not count).
-  return `<li id="${id}" value="${escapeHtml(stepNumber(st.id))}" data-cp-kinds="${escapeHtml(st.categories.join(' '))}" data-cp-src="${escapeHtml(st.sentenceId)}">`
-    + `<input type="checkbox" id="${id}-c" data-cp-act="step-check"><label for="${id}-c">${kinds}${escapeHtml(st.text)}${due}</label> `
-    + `<a class="cp-go" href="#${escapeHtml(st.sentenceId)}">Show in text</a></li>`;
+  // A step added by the author (stepEdits.ts) has no sentence: no data-cp-src and no link, so nothing can dangle.
+  const src = st.sentenceId === null ? '' : ` data-cp-src="${escapeHtml(st.sentenceId)}"`;
+  const link = st.sentenceId === null ? '' : ` <a class="cp-go" href="#${escapeHtml(st.sentenceId)}">Show in text</a>`;
+  return `<li id="${id}" value="${escapeHtml(stepNumber(st.id))}" data-cp-kinds="${escapeHtml(st.categories.join(' '))}"${src}>`
+    + `<input type="checkbox" id="${id}-c" data-cp-act="step-check"><label for="${id}-c">${kinds}${escapeHtml(st.text)}${due}</label>${link}</li>`;
 }
 
 export const STEPS_HELP = 'What the text asks you to do (Do), the rules your work must follow (Rule) and when it is due (Due). '

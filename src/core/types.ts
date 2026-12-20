@@ -167,7 +167,8 @@ export interface PromptItem {
 }
 /** One checklist row per source sentence with >= 1 item, in document order. */
 export interface PromptStep {
-  readonly id: PromptStepId; readonly sentenceId: SentenceId;
+  /** null only for a step the author added in the Studio (stepEdits.ts): it has no source sentence to link to. */
+  readonly id: PromptStepId; readonly sentenceId: SentenceId | null;
   readonly itemIds: readonly PromptItemId[]; readonly categories: readonly PromptCategory[];
   readonly text: string; readonly when: string | null;
 }
