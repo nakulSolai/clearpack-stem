@@ -55,7 +55,7 @@ li { margin: 0.5rem 0; }
 hr { border: 0; border-top: 1px solid var(--cp-line); margin: 2.25rem 0; }
 a { color: var(--cp-link); text-underline-offset: 0.15em; }
 :focus-visible { outline: 3px solid var(--cp-focus); outline-offset: 2px; }
-button, select { font: inherit; color: var(--cp-fg); background: var(--cp-bg); border: 2px solid var(--cp-line); border-radius: 6px; padding: 0.3rem 0.75rem; }
+button, select { max-width: 100%; font: inherit; color: var(--cp-fg); background: var(--cp-bg); border: 2px solid var(--cp-line); border-radius: 6px; padding: 0.3rem 0.75rem; }
 button, summary, label { cursor: pointer; }
 [aria-pressed=true] { background: var(--cp-mark); border-color: var(--cp-focus); }
 [aria-disabled=true] { color: var(--cp-muted); border-style: dashed; cursor: default; }
@@ -64,6 +64,9 @@ input[type=checkbox] { width: 1.25em; height: 1.25em; margin: 0 0.5rem 0 0; vert
 code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace; font-size: 0.95em; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 math { font-size: 1.15em; }
+/* Reflow at 320 CSS px (400% zoom, or 200% text on a phone): a wide inline formula cannot wrap, so it scrolls inside
+   its own box instead of making the whole page scroll sideways. Wider screens keep the normal inline baseline. */
+@media (max-width: 40em) { .cp-im { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; } }
 .cp-dm { padding: 0.5rem 0; }
 .cp-dm math { font-size: 1.3em; }
 /* One scroller holds the drawn equation and its outline; it contains focusable items, so it is keyboard-scrollable. */
@@ -130,6 +133,7 @@ merror { color: var(--cp-warn); outline: 1px dashed var(--cp-warn); }
 .cp-set > summary { font-weight: 600; }
 .cp-setg { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; padding-top: 0.75rem; }
 .cp-setg p { flex-basis: 100%; margin: 0; }
+.cp-setg > * { max-width: 100%; }
 :root:not([data-cp-js=ready]) :is(.cp-top, .cp-bar) { display: none; }
 
 .cp-sr {

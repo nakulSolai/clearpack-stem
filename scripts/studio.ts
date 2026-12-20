@@ -25,6 +25,26 @@ const SAMPLE_LABELS: readonly (readonly [string, string])[] = [
   ['broken_math', 'Broken math (warnings demo)'],
 ];
 
+/**
+ * The author's own measured course page (docs/evidence/baseline.json), shown in the Studio as an editable example.
+ * Absent file: no example (nothing is invented). Present but malformed: the build fails loudly.
+ */
+async function readExample(): Promise<{ label: string; url: string; bytes: string; measuredOn: string; method: string } | null> {
+  let raw: string;
+  try {
+    raw = await readFile(join(ROOT, 'docs', 'evidence', 'baseline.json'), 'utf8');
+  } catch {
+    return null;
+  }
+  const b = JSON.parse(raw) as Record<string, unknown>;
+  const str = (k: string): string => {
+    const v = b[k];
+    if (typeof v !== 'string' && typeof v !== 'number') throw new Error(`docs/evidence/baseline.json: "${k}" is missing`);
+    return String(v);
+  };
+  return { label: str('label'), url: str('url'), bytes: str('bytes'), measuredOn: str('measuredOn'), method: str('method') };
+}
+
 export interface BuiltStudio { readonly file: string; readonly bytes: number; readonly jsBytes: number; readonly cssBytes: number }
 
 export async function buildStudio(assets: ViewerAssets): Promise<BuiltStudio> {
@@ -34,7 +54,8 @@ export async function buildStudio(assets: ViewerAssets): Promise<BuiltStudio> {
     return s ? [{ name, label, markdown: s.markdown }] : [];
   });
   if (baked.length !== SAMPLE_LABELS.length) throw new Error(`studio: expected ${SAMPLE_LABELS.length} samples, found ${baked.length}`);
-  const data = { assets: { js: assets.js, css: assets.css, jsSha256: assets.jsSha256, cssSha256: assets.cssSha256, buildId: assets.buildId }, samples: baked };
+  const example = await readExample();
+  const data = { example, assets: { js: assets.js, css: assets.css, jsSha256: assets.jsSha256, cssSha256: assets.cssSha256, buildId: assets.buildId }, samples: baked };
 
   const [bundle, cssSource, template] = await Promise.all([
     esbuild.build({

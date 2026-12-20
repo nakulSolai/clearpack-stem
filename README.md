@@ -1,5 +1,8 @@
 # ClearPack STEM
 
+**Live Studio:** https://nakulsolai.github.io/clearpack-stem/ · **Sample pack:**
+https://nakulsolai.github.io/clearpack-stem/packs/calculus_pset.html · MIT licensed
+
 **One barrier:** online STEM assignments trap their math, their requirements and their jargon inside heavy,
 screen-reader-hostile pages. ClearPack STEM turns an assignment written in Markdown with LaTeX math into **one small
 HTML file (under 100 KB) that works offline**, with:
@@ -17,10 +20,20 @@ Everything runs in the browser: no server, no account, no uploads, no network re
 
 ## Try it in 30 seconds
 
-- **Studio (make a pack):** open `dist/studio/index.html` from a build (or the GitHub Pages copy, linked here once it
-  is published). Pick a sample, or paste your own text, then press **Download study pack**.
-- **A study pack (use one):** double-click any downloaded `clearpack-*.html` file. It opens in your browser and works
-  with Wi-Fi off. Try Tab to reach an equation's reading, then the arrow keys.
+1. Open the **Studio**: https://nakulsolai.github.io/clearpack-stem/ (one HTML file; it also works saved to disk).
+2. Press a sample button (or paste your own Markdown with `$LaTeX$`), look over the checklist, then press
+   **Download study pack**.
+3. **Double-click the downloaded `clearpack-*.html`**: it opens in your browser and works with Wi-Fi off. Press Tab
+   until you reach an equation's reading, then use the arrow keys.
+
+Ready-made packs: [calculus problem set](https://nakulsolai.github.io/clearpack-stem/packs/calculus_pset.html) ·
+[physics lab](https://nakulsolai.github.io/clearpack-stem/packs/physics_lab.html) ·
+[textbook section with self-checks](https://nakulsolai.github.io/clearpack-stem/packs/oer_chapter.html) ·
+[broken-math demo](https://nakulsolai.github.io/clearpack-stem/packs/broken_math.html)
+
+**Size:** the calculus problem set, with 6 explorable equations, a 16-step checklist and 28 glossary terms, is one
+69 KB file; on a throttled Slow 3G connection it is one request with first paint in 0.8 s. Lighthouse scores it 100
+for performance, accessibility and best practices ([docs/TESTING.md](docs/TESTING.md)).
 
 ## MathTree keyboard map
 
@@ -71,4 +84,8 @@ measured accuracy, including blind held-out results and every miss, is in [docs/
   letters, accents). Anything else is shown exactly as typed with a plain-language warning; it never breaks the pack.
 - All sample assignments are synthetic. No student data is used anywhere.
 
-Built for AccessED Hacks 2026 by one person, with AI assistance (Anthropic's Claude) for code and documentation.
+More: [docs/TESTING.md](docs/TESTING.md) (evidence and the "Not tested" list), [docs/LIMITATIONS.md](docs/LIMITATIONS.md),
+[docs/CREDITS.md](docs/CREDITS.md) (AI assistance and tools, disclosed in full).
+
+Built for AccessED Hacks 2026 by Nakul Solai, with AI assistance (Google Gemini for planning; Anthropic Claude Code
+for implementation). Released under the [MIT License](LICENSE).

@@ -17,7 +17,8 @@ import { comparisons, type Comparison } from './compare.ts';
 import { baselineSentence, buildMeter, formatBytes, formatPercent, parseBaseline, type BaselineEntry } from './meter.ts';
 
 interface Sample { readonly name: string; readonly label: string; readonly markdown: string }
-declare const __CP_STUDIO_DATA__: { readonly assets: ViewerAssets; readonly samples: readonly Sample[] };
+interface Example { readonly label: string; readonly url: string; readonly bytes: string; readonly measuredOn: string; readonly method: string }
+declare const __CP_STUDIO_DATA__: { readonly assets: ViewerAssets; readonly samples: readonly Sample[]; readonly example: Example | null };
 const DATA = __CP_STUDIO_DATA__;
 
 /** The only things the Studio says in its live region. One message per action; typing itself says nothing. */
@@ -320,6 +321,7 @@ function renderMeter(): void {
 }
 
 function readBaseline(): void {
+  byId('baseline-example').hidden = true;
   const value = (id: string): string => byId<HTMLInputElement>(id).value;
   const fields = { label: value('bl-label'), bytes: value('bl-bytes'), measuredOn: value('bl-date'), method: value('bl-method') };
   baseline = parseBaseline(fields);
@@ -331,10 +333,26 @@ function readBaseline(): void {
   renderMeter();
 }
 
+/** The author's measured page, prefilled and labelled as an example the visitor can edit or clear. */
+function showExample(): void {
+  const ex = DATA.example;
+  if (!ex) return;
+  const set = (id: string, v: string): void => { byId<HTMLInputElement>(id).value = v; };
+  set('bl-label', ex.label);
+  set('bl-bytes', ex.bytes);
+  set('bl-date', ex.measuredOn);
+  set('bl-method', ex.method);
+  const note = byId('baseline-example');
+  note.textContent = `Example baseline — edit or clear. Measured by the author: ${ex.url}`;
+  note.hidden = false;
+  byId<HTMLDetailsElement>('baseline').open = true;
+  baseline = parseBaseline({ label: ex.label, bytes: ex.bytes, measuredOn: ex.measuredOn, method: ex.method });
+}
+
 function restoreBaseline(): void {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(BASELINE_KEY) ?? 'null');
-    if (raw === null || typeof raw !== 'object') return;
+    if (raw === null || typeof raw !== 'object') return showExample();
     const r = raw as Record<string, unknown>;
     const set = (id: string, v: unknown): void => { if (typeof v === 'string') byId<HTMLInputElement>(id).value = v.slice(0, 200); };
     set('bl-label', r.label);
@@ -345,6 +363,7 @@ function restoreBaseline(): void {
       measuredOn: byId<HTMLInputElement>('bl-date').value, method: byId<HTMLInputElement>('bl-method').value });
   } catch {
     baseline = null;
+    showExample();
   }
 }
 

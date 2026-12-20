@@ -80,6 +80,12 @@ for (const [name, selector] of THEMES) {
   });
 }
 
+test('reflow: on narrow screens a wide inline formula scrolls in its own box, and controls never exceed the column', () => {
+  // Found by the Phase 5 check at 320 CSS px with 200% text: inline math pushed the page 41 px sideways.
+  assert.ok(/@media \(max-width: 40em\) \{ \.cp-im \{ display: inline-block; max-width: 100%; overflow-x: auto;/.test(CSS));
+  assert.ok(/button, select \{ max-width: 100%;/.test(CSS));
+});
+
 test('the system dark theme and the chosen dark theme are the same palette', () => {
   assert.deepEqual(palette('  :root:not([data-cp-theme=light])'), palette(':root[data-cp-theme=dark]'));
 });
