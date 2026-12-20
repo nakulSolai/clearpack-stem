@@ -3,7 +3,7 @@
  * Glossary terms become TermRuns inside sentence runs; PromptClear runs over every non-heading sentence.
  */
 import type {
-  Block, BlockId, GlossaryHit, GlossaryHitId, GlossaryUse, InlineRun, LexiconDomain, LexiconEntry, LexiconMatcher, ListItem,
+  Block, BlockId, CardPart, CardRun, GlossaryHit, GlossaryHitId, GlossaryUse, InlineRun, LexiconDomain, LexiconEntry, LexiconMatcher, ListItem,
   MathExpression, MathId, MdBlock, MdRun, PackDocument, PackOptions, PackStats, PackWarning, PromptAnalysis, RawMath, Sentence,
   SentenceId, SourceSpan,
 } from './types.ts';
@@ -166,6 +166,31 @@ function toBlock(b: Build, md: MdBlock): Block {
     }
     case 'rule':
       return { kind: 'rule', id: nextBlockId(b), span: md.span };
+    case 'card': {
+      const id = nextBlockId(b);
+      return { kind: 'card', id, span: md.span, question: cardRuns(b, md.question), body: md.body.flatMap((part) => cardPart(b, part)) };
+    }
+  }
+}
+
+/**
+ * Card text keeps its math (registered like any other, so it renders and warns) but gets no sentence ids and
+ * no glossary terms: self-check questions and answers are study aids, never assignment steps.
+ */
+function cardRuns(b: Build, runs: readonly MdRun[]): CardRun[] {
+  return runs.map((r): CardRun => (r.kind === 'math'
+    ? { kind: 'math', mathId: addMath(b, r.math), strong: r.strong, em: r.em }
+    : { kind: 'text', text: r.text, strong: r.strong, em: r.em }));
+}
+
+function cardPart(b: Build, md: MdBlock): CardPart[] {
+  switch (md.kind) {
+    case 'heading':
+    case 'paragraph': return [{ kind: 'p', runs: cardRuns(b, md.runs) }];
+    case 'list': return [{ kind: 'list', ordered: md.ordered, items: md.items.map((it) => cardRuns(b, it.runs)) }];
+    case 'math': return [{ kind: 'math', mathId: addMath(b, md.math) }];
+    case 'rule':
+    case 'card': return [];
   }
 }
 

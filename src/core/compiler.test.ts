@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import type { PackDocument, ViewerAssets } from './types.ts';
-import { DEFAULT_BUDGET, compilePack, exportPack, exportPackWith } from './compiler.ts';
+import { DEFAULT_BUDGET, SETTINGS_HTML, compilePack, exportPack, exportPackWith } from './compiler.ts';
 import { buildPack } from './pack.ts';
 import { scanPack } from './packScan.ts';
 import { INJECTION_CASES, MALFORMED_CASES } from './testdata.ts';
@@ -24,7 +24,12 @@ test('the shell has the exact head, landmarks, live region and footer', () => {
   assert.ok(html.startsWith('<!doctype html><html lang="en" data-cp-js="no"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="'));
   assert.ok(html.includes(`<title>Quadratics</title><style>${ASSETS.css}</style><script>${ASSETS.js}</script></head>`));
-  assert.ok(html.includes('<body><a class="cp-skip" href="#main">Skip to content</a><main id="main" tabindex="-1">'));
+  assert.ok(html.includes('<body><a class="cp-skip" href="#main">Skip to content</a>' + SETTINGS_HTML + '<main id="main" tabindex="-1">'));
+  // The reading settings sit in a banner landmark above <main>, collapsed, with read-aloud off and explained.
+  assert.ok(SETTINGS_HTML.startsWith('<header class="cp-top"><details class="cp-set" id="cp-set"><summary>Reading settings</summary>'));
+  for (const name of ['theme', 'size', 'lh', 'motion', 'spot', 'speech']) assert.ok(SETTINGS_HTML.includes(`data-cp-set="${name}"`), name);
+  assert.ok(SETTINGS_HTML.includes('data-cp-set="speech" aria-describedby="cp-speech-note"'));
+  assert.ok(!SETTINGS_HTML.includes('checked'), 'every toggle starts off');
   assert.ok(html.endsWith('</main><div id="cp-live" class="cp-sr" aria-live="polite" aria-atomic="true"></div>'
     + '<footer class="cp-foot">Made with ClearPack STEM. Works offline.</footer></body></html>'));
   assert.equal(html.split('<script').length - 1, 1);

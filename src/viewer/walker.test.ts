@@ -4,7 +4,7 @@ import type { MathNode } from '../core/types.ts';
 import { childrenOf, parseMath } from '../core/mathTree.ts';
 import { partWord } from '../core/mathSpeech.ts';
 import {
-  createAnnouncer, expandedPath, pathText, pathTo, walk, walkKeyOf, withVisit,
+  createAnnouncer, crumbText, expandedPath, pathText, pathTo, walk, walkKeyOf, withVisit,
   type WalkEffect, type WalkKey, type WalkModel,
 } from './walker.ts';
 
@@ -144,4 +144,14 @@ test('announcer clears, then sets after a delay, so repeats are spoken again', (
   say('Path: fraction.');
   while (queue.length > 0) queue.shift()?.();
   assert.deepEqual(log, ['', '', 'Path: fraction.']);
+});
+
+test('the breadcrumb names the same path as the Enter readout, as capitalized words', () => {
+  const m = modelOf(QUADRATIC);
+  assert.equal(crumbText(m, 'm1'), 'Fraction');
+  assert.equal(crumbText(m, 'm1-0-2'), 'Fraction \u203a Numerator \u203a Square root');
+  assert.equal(crumbText(m, 'm1-0-2-0'), 'Fraction \u203a Numerator \u203a Square root \u203a Inside the square root');
+  // The caption already says "Equation 1": an equation root is not repeated.
+  assert.equal(crumbText(modelOf('x = 2'), 'm1-2'), '2');
+  assert.equal(crumbText(modelOf('x = 2'), 'm1'), '');
 });

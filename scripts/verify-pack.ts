@@ -117,8 +117,12 @@ async function verify(): Promise<number> {
       for (const w of warnings) if (w.severity === 'warning') fail('demo-warnings', p.name, `${w.code}: ${w.message}`);
     }
     const partBytes: Readonly<Record<BudgetPart, number>> = { total: size.totalBytes, js: size.jsBytes, css: size.cssBytes, shell: size.shellBytes };
+    // The viewer's JS (10,000 B) and CSS (8,000 B) budgets are hard gates; the shell budget is a note.
     for (const part of size.overBudgetParts) {
-      if (part !== 'total') budgetNotes.push(`${p.name}: ${part} is ${fmt(partBytes[part])} B, over its ${fmt(size.budget[part])} B budget`);
+      if (part === 'total') continue;
+      const detail = `${part} is ${fmt(partBytes[part])} B, over its ${fmt(size.budget[part])} B budget`;
+      if (part === 'js' || part === 'css') fail('part-budget', p.name, detail);
+      else budgetNotes.push(`${p.name}: ${detail}`);
     }
     // Every checklist step and item must point at a sentence that exists and has its anchor in the HTML.
     const doc = buildPack(p.markdown);

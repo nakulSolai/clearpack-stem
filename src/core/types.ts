@@ -97,7 +97,9 @@ export type MdBlock =
   | { readonly kind: 'paragraph'; readonly span: SourceSpan; readonly runs: readonly MdRun[] }
   | { readonly kind: 'list'; readonly ordered: boolean; readonly start: number; readonly span: SourceSpan; readonly items: readonly MdListItem[] }
   | { readonly kind: 'math'; readonly span: SourceSpan; readonly math: RawMath }
-  | { readonly kind: 'rule'; readonly span: SourceSpan };
+  | { readonly kind: 'rule'; readonly span: SourceSpan }
+  /** `:::check Question` … `:::` self-check card; the body holds no headings and no nested cards. */
+  | { readonly kind: 'card'; readonly span: SourceSpan; readonly question: readonly MdRun[]; readonly body: readonly MdBlock[] };
 export interface MdParseResult { readonly blocks: readonly MdBlock[]; readonly warnings: readonly PackWarning[] }
 
 // ── document model ──
@@ -118,7 +120,15 @@ export interface ListItem { readonly id: BlockId; readonly span: SourceSpan; rea
 export interface ListBlock extends BlockBase { readonly kind: 'list'; readonly ordered: boolean; readonly start: number; readonly items: readonly ListItem[] }
 export interface DisplayMathBlock extends BlockBase { readonly kind: 'math'; readonly mathId: MathId }
 export interface RuleBlock extends BlockBase { readonly kind: 'rule' }
-export type Block = HeadingBlock | ParagraphBlock | ListBlock | DisplayMathBlock | RuleBlock;
+/** Text inside a self-check card: no sentence ids and no glossary terms, so cards never reach PromptClear. */
+export type CardRun = TextRun | MathRun;
+export type CardPart =
+  | { readonly kind: 'p'; readonly runs: readonly CardRun[] }
+  | { readonly kind: 'list'; readonly ordered: boolean; readonly items: readonly (readonly CardRun[])[] }
+  | { readonly kind: 'math'; readonly mathId: MathId };
+/** Active-recall card rendered as a native <details>: the question is the summary, the body the answer. */
+export interface CardBlock extends BlockBase { readonly kind: 'card'; readonly question: readonly CardRun[]; readonly body: readonly CardPart[] }
+export type Block = HeadingBlock | ParagraphBlock | ListBlock | DisplayMathBlock | RuleBlock | CardBlock;
 
 // ── glossary ──
 export type LexiconDomain = 'academic' | 'writing' | 'math' | 'physics' | 'lab';
@@ -165,7 +175,7 @@ export interface PromptAnalysis { readonly items: readonly PromptItem[]; readonl
 
 // ── warnings, stats, document ──
 export type WarningSeverity = 'info' | 'warning';
-export type WarningCode = `math-${FallbackReason}` | 'md-unclosed-display-math' | 'md-raw-html-escaped'
+export type WarningCode = `math-${FallbackReason}` | 'md-unclosed-display-math' | 'md-unclosed-card' | 'md-raw-html-escaped'
   | 'md-unsupported-syntax' | 'md-input-truncated' | 'pack-internal-error' | 'pack-over-target' | 'pack-over-hard-cap';
 export interface PackWarning { readonly code: WarningCode; readonly severity: WarningSeverity; readonly message: string; readonly span: SourceSpan | null; readonly line: number | null; readonly mathId: MathId | null }
 export interface PackStats {

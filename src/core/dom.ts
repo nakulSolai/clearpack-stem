@@ -10,23 +10,30 @@ export type AttrKinds = 'data-cp-kinds';     // on each step <li>: space-separat
 export type AttrSrc = 'data-cp-src';         // on each step <li>: SentenceId
 export type AttrSet = 'data-cp-set';         // settings control -> SettingName
 export type AttrAct = 'data-cp-act';         // runtime-wired button -> RuntimeAction
-export type HtmlStateAttr = 'data-cp-theme' | 'data-cp-size' | 'data-cp-lh' | 'data-cp-motion' | 'data-cp-onestep' | 'data-cp-js';
+export type AttrPack = 'data-cp-pack';       // on #cp-steps: PackDocument.packId, the namespace of the saved steps
+export type HtmlStateAttr = 'data-cp-theme' | 'data-cp-size' | 'data-cp-lh' | 'data-cp-motion' | 'data-cp-spot' | 'data-cp-onestep' | 'data-cp-js';
 export type StepKindLabel = 'Do:' | 'Rule:' | 'Due:';
 export type RuntimeAction = 'one-step' | 'step-prev' | 'step-next' | 'settings-reset' | 'term' | 'step-check';
-export type SettingName = 'theme' | 'size' | 'lh' | 'motion' | 'speech';
+/** 'spot' = Spotlight Mode: dims an equation's MathML while you explore it, except the focused part. */
+export type SettingName = 'theme' | 'size' | 'lh' | 'motion' | 'spot' | 'speech';
 export type SingletonId = 'main' | 'cp-live' | 'cp-help-math' | 'cp-steps' | 'cp-steps-h' | 'cp-steps-progress'
-  | 'cp-store-note' | 'cp-doc-h' | 'cp-glossary' | 'cp-about';
+  | 'cp-store-note' | 'cp-doc-h' | 'cp-glossary' | 'cp-glossary-h' | 'cp-set' | 'cp-speech-note' | 'cp-about';
 export type Theme = 'system' | 'light' | 'dark' | 'contrast';
 export type TextSize = '100' | '125' | '150' | '200';
 export type LineHeight = '1.5' | '1.8' | '2';
 export type Motion = 'system' | 'reduce';
 export type SettingsKey = 'cp:settings';
 export type StepsKey = `cp:${string}:steps`;   // ${packId}; all file:// pages share ONE origin (verified)
-export interface StoredSettings { readonly v: 1; readonly theme: Theme; readonly size: TextSize; readonly lh: LineHeight; readonly motion: Motion; readonly speech: boolean }
+export interface StoredSettings { readonly v: 1; readonly theme: Theme; readonly size: TextSize; readonly lh: LineHeight; readonly motion: Motion; readonly spot: boolean; readonly speech: boolean }
 export interface StoredSteps { readonly v: 1; readonly done: readonly PromptStepId[]; readonly current: number; readonly oneStep: boolean }
 /** Minimal storage surface; only viewer/runtime.ts passes window.localStorage (or null when it throws). */
 export type StorageLike = { getItem(key: string): string | null; setItem(key: string, value: string): void } | null;
-export const DEFAULT_SETTINGS: StoredSettings = { v: 1, theme: 'system', size: '100', lh: '1.5', motion: 'system', speech: false };
+/** Read-aloud (Web Speech) is off by default: screen reader users would otherwise hear everything twice. */
+export const DEFAULT_SETTINGS: StoredSettings = { v: 1, theme: 'system', size: '100', lh: '1.5', motion: 'system', spot: false, speech: false };
+export const THEMES: readonly Theme[] = ['system', 'light', 'dark', 'contrast'];
+export const TEXT_SIZES: readonly TextSize[] = ['100', '125', '150', '200'];
+export const LINE_HEIGHTS: readonly LineHeight[] = ['1.5', '1.8', '2'];
+export const MOTIONS: readonly Motion[] = ['system', 'reduce'];
 /**
  * RULE: one utterance from the app per keypress, in addition to the screen reader's own focus/state speech.
  * A keypress either MOVES FOCUS (the screen reader speaks the focused name) or posts ONE of these to #cp-live.

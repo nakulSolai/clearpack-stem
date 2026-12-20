@@ -489,6 +489,22 @@ Exactly one try/catch wraps the pipeline. On an internal error it returns a one-
   only "due"/"deadline" phrases. `LexiconEntry` gains `notAfter` and `needsContext`; `LexiconMatcher` gains `notAfter`.
   `normalizeSource` removes U+200B/U+2060/U+FEFF/U+00AD/U+180E and expands U+FB00-FB06 ligatures. Markdown list markers
   include pasted bullet glyphs. A `dev` label split (dev_* samples, excluded from demo packs) holds edge cases.
+- Phase 4A (self-check cards): `MdBlock` and `Block` gain `card` (`:::check Question` … `:::`). `CardBlock { question:
+  CardRun[]; body: CardPart[] }` (`CardRun = TextRun | MathRun`; parts are paragraphs, lists and display math) holds
+  **no Sentences**, so `allSentences()`, PromptClear and the glossary never see card text and sentence ids never shift.
+  Card math is parsed like any other. An unclosed card warns `md-unclosed-card` and its opener stays visible as text.
+  Cards render as native `<details class="cp-card">` (no script).
+- Phase 4A (dom.ts): `SettingName` adds `'spot'` (Spotlight Mode), `StoredSettings` adds `spot`, `HtmlStateAttr` adds
+  `'data-cp-spot'`; `AttrPack = 'data-cp-pack'` (on `#cp-steps`, the namespace of `cp:<packId>:steps`); `SingletonId`
+  adds `cp-glossary-h`, `cp-set`, `cp-speech-note`; the allowed values ship as `THEMES`, `TEXT_SIZES`, `LINE_HEIGHTS`,
+  `MOTIONS`. `'speech'` ships (Web Speech read-aloud, off by default, with a note for screen reader users).
+  `SafeStore`, `parseSettings`, `parseSteps` and `withSetting` live in `src/viewer/state.ts`.
+- Phase 4A (page): order inside `<main>` is title, checklist (`#cp-steps`), "Full text" (`#cp-doc-h`; document headings
+  render one level lower), document, glossary (`<dl id="cp-glossary">`). Reading settings are a collapsed `<details>`
+  in a `<header>` above `<main>` (static shell markup, hidden without the script). A display equation's caption line
+  holds the tree's name and a breadcrumb span that runtime.ts fills in; a clean equation ends with a collapsed LaTeX
+  source `<details>` (skipped when the warning already shows the LaTeX). CSS custom properties are `--cp-*`.
+  `verify:pack` fails when the viewer JS (10,000 B) or CSS (8,000 B) is over budget.
 
 ## 6. Key decisions
 | Area | Chosen | Why | Rejected |

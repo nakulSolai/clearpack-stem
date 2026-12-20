@@ -1,7 +1,7 @@
 /**
  * Markdown subset -> MdBlock[] (PLAN §6 "Markdown"): ATX headings, paragraphs, single-level lists,
- * thematic breaks, $$ display math, **strong** / *em*, pandoc-rule $inline$ math, backslash escapes.
- * Everything else stays literal text (render.ts escapes it). Total: never throws.
+ * thematic breaks, $$ display math, **strong** / *em*, pandoc-rule $inline$ math, backslash escapes,
+ * and ":::check Question" … ":::" self-check cards. Everything else stays literal text (render.ts escapes it). Total: never throws.
  *
  * Offset invariant (pack.ts maps sentence offsets through it): in every text run, text[i] is
  * source[src + i], except that a space may stand for the line break where two lines were joined.
@@ -30,11 +30,15 @@ interface Delim { readonly ch: string; readonly start: number; readonly end: num
 const MSG_UNCLOSED = 'Display math that opens with $$ has no closing $$, so it is shown as plain text. Close it with $$ before the next blank line.';
 const MSG_HTML = 'This block contains text that looks like HTML. It is shown as plain text and never runs as code.';
 const MSG_FALLBACK = 'This text could not be read as Markdown, so it is shown as plain text.';
+const MSG_UNCLOSED_CARD = 'A self-check card that opens with :::check has no closing ::: line, so its first line is shown as plain text. Put ::: on its own line after the answer.';
 
 const HEADING = /^#{1,6}(?=[ \t]|$)/;
 const RULE = /^(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/;
 /** List markers: "-", "*", "+", "1." / "1)", and bullet glyphs pasted from Word, PDFs and web pages. */
 const MARKER = /^([-*+\u2022\u25E6\u25AA\u25AB\u2023\u25CF\u25CB\u25A0\u25A1\u25BA\u27A2\u2043]|(\d{1,9})[.)])[ \t]+/;
+/** Self-check cards: ":::check Question" opens, a line of exactly ":::" closes. */
+const CARD_OPEN = ':::check';
+const CARD_CLOSE = /^:::$/;
 const ESCAPABLE = /^[!-\/:-@\[-`{-~]$/;
 const HTMLISH = /<[A-Za-z\/!?]/;
 
@@ -71,10 +75,16 @@ function parseBlocks(source: string, warnings: PackWarning[]): MdBlock[] {
     lines.push({ start: offset, text });
     offset += text.length + 1;
   }
+  return parseLines(source, lines, warnings, false);
+}
+
+/** Blocks of `lines` (absolute offsets). Inside a card, heading lines are plain text and cards do not nest. */
+function parseLines(source: string, lines: readonly Line[], warnings: PackWarning[], inCard: boolean): MdBlock[] {
   const blocks: MdBlock[] = [];
   const add = (b: MdBlock): void => {
     blocks.push(b);
-    const runLists = b.kind === 'list' ? b.items.map((it) => it.runs) : b.kind === 'heading' || b.kind === 'paragraph' ? [b.runs] : [];
+    const runLists = b.kind === 'list' ? b.items.map((it) => it.runs)
+      : b.kind === 'heading' || b.kind === 'paragraph' ? [b.runs] : b.kind === 'card' ? [b.question] : [];
     for (const runs of runLists) {
       const w = htmlWarning(source, runs);
       if (w) { warnings.push(w); break; }
@@ -84,7 +94,9 @@ function parseBlocks(source: string, warnings: PackWarning[]): MdBlock[] {
   while (i < lines.length) {
     const line = lines[i]!;
     if (isBlank(line)) { i++; continue; }
-    const h = headingOf(line);
+    const q = inCard ? null : cardOf(line);
+    if (q) { i = cardBlock(source, lines, i, q, add, warnings); continue; }
+    const h = inCard ? null : headingOf(line);
     if (h) {
       if (h.content.text !== '') add({ kind: 'heading', level: h.level, span: h.span, runs: parseInline(source, [h.content]) });
       i++;
@@ -126,6 +138,26 @@ function displayBlock(source: string, lines: readonly Line[], i: number, d: Disp
   return j;
 }
 
+/**
+ * A card runs from its ":::check" line to the next ":::" line; its body is parsed as blocks. With no closing
+ * line (or another ":::check" first) the opener stays visible as literal text, with a warning, and parsing
+ * goes on with the next line, so nothing the author wrote disappears.
+ */
+function cardBlock(source: string, lines: readonly Line[], i: number, question: Piece, add: (b: MdBlock) => void, warnings: PackWarning[]): number {
+  let j = i + 1;
+  while (j < lines.length && !isCardClose(lines[j]!) && !cardOf(lines[j]!)) j++;
+  const open = piece(lines[i]!.start, lines[i]!.text);
+  if (j >= lines.length || !isCardClose(lines[j]!)) {
+    warnings.push(warn(source, 'md-unclosed-card', 'warning', MSG_UNCLOSED_CARD, { start: open.start, end: open.start + CARD_OPEN.length }));
+    add(rawParagraph(source, lines, i, i + 1));
+    return i + 1;
+  }
+  const body = parseLines(source, lines.slice(i + 1, j), warnings, true);
+  const close = piece(lines[j]!.start, lines[j]!.text);
+  add({ kind: 'card', span: { start: open.start, end: pieceEnd(close) }, question: question.text === '' ? [] : parseInline(source, [question]), body });
+  return j + 1;
+}
+
 function rawParagraph(source: string, lines: readonly Line[], from: number, to: number): MdBlock {
   const pieces = lines.slice(from, to).map((l) => piece(l.start, l.text)).filter((p) => p.text !== '');
   return { kind: 'paragraph', span: spanOf(pieces), runs: parseInline(source, pieces, true) };
@@ -141,7 +173,7 @@ function listBlock(source: string, lines: readonly Line[], i: number, first: Mar
     items.push({ span: { start: mk.at, end: last ? pieceEnd(last) : mk.markEnd }, runs: parseInline(source, content) });
   };
   const sibling = (line: Line): Marker | null => {
-    if (indentOf(line.text).cols >= mk.contentCol || headingOf(line) || isRule(line) || displayOf(source, line)) return null;
+    if (indentOf(line.text).cols >= mk.contentCol || headingOf(line) || isRule(line) || displayOf(source, line) || cardOf(line)) return null;
     const m = markerOf(line);
     return m && m.ordered === first.ordered ? m : null;
   };
@@ -161,7 +193,7 @@ function listBlock(source: string, lines: readonly Line[], i: number, first: Mar
       continue;
     }
     if (indentOf(line.text).cols < mk.contentCol) {
-      if (headingOf(line) || isRule(line) || displayOf(source, line)) break;
+      if (headingOf(line) || isRule(line) || displayOf(source, line) || cardOf(line)) break;
       const m = markerOf(line);
       if (m) {
         if (m.ordered !== first.ordered) break;
@@ -191,7 +223,7 @@ function paragraphBlock(source: string, lines: readonly Line[], i: number, add: 
 
 /** Lines that end a paragraph without a blank line (CommonMark: only "1." may start an ordered list here). */
 function interrupts(source: string, line: Line): boolean {
-  if (headingOf(line) || isRule(line) || displayOf(source, line)) return true;
+  if (headingOf(line) || isRule(line) || displayOf(source, line) || cardOf(line)) return true;
   const mk = markerOf(line);
   return mk !== null && mk.content.text !== '' && (!mk.ordered || mk.num === 1);
 }
@@ -234,6 +266,20 @@ function headingOf(line: Line): { readonly level: HeadingLevel; readonly span: S
   const close = /(?:^|[ \t]+)#+$/.exec(body.text);
   const content = close ? { start: body.start, text: body.text.slice(0, close.index).trimEnd() } : body;
   return { level, span: { start: line.start + ind.len, end: pieceEnd(piece(line.start, line.text)) }, content };
+}
+
+/** The question piece when the line opens a self-check card (":::check Question"), else null. */
+function cardOf(line: Line): Piece | null {
+  const ind = indentOf(line.text);
+  const rest = line.text.slice(ind.len);
+  if (ind.cols > 3 || !rest.startsWith(CARD_OPEN)) return null;
+  const after = rest.slice(CARD_OPEN.length);
+  return after === '' || /^[ \t]/.test(after) ? piece(line.start + ind.len + CARD_OPEN.length, after) : null;
+}
+
+function isCardClose(line: Line): boolean {
+  const ind = indentOf(line.text);
+  return ind.cols <= 3 && CARD_CLOSE.test(line.text.slice(ind.len).trimEnd());
 }
 
 function isRule(line: Line): boolean {

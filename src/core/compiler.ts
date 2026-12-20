@@ -4,7 +4,7 @@
  * the same shell with the escaped raw text in a <pre>.
  */
 import type {
-  BudgetPart, ByteBudget, CompileOptions, CompileResult, PackDocument, PackOptions, PackWarning, Sentence,
+  BudgetPart, ByteBudget, CardPart, CompileOptions, CompileResult, InlineRun, PackDocument, PackOptions, PackWarning, Sentence,
   SizeStatus, ViewerAssets, WarningCode,
 } from './types.ts';
 import { escapeHtml, normalizeSource, slugify, utf8ByteLength } from './text.ts';
@@ -25,6 +25,25 @@ const EMPTY_SHA256 = '47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=';
 const EMPTY_ASSETS: ViewerAssets = { js: '', css: '', jsSha256: EMPTY_SHA256, cssSha256: EMPTY_SHA256, buildId: 'none' };
 
 type Builder = (markdown: string, options?: PackOptions) => PackDocument;
+
+const select = (name: string, label: string, options: readonly (readonly [string, string])[]): string =>
+  `<label>${label} <select data-cp-set="${name}">${options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
+const pct = (v: string): readonly [string, string] => [v, `${v}%`];
+
+/**
+ * Reading settings (static markup, the same in every pack; runtime.ts restores and saves the values). A collapsed
+ * <details> keeps the page one clean reading column. Read-aloud is off by default and says why screen reader users
+ * should leave it off.
+ */
+export const SETTINGS_HTML = '<header class="cp-top"><details class="cp-set" id="cp-set"><summary>Reading settings</summary><div class="cp-setg">'
+  + select('theme', 'Theme', [['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark'], ['contrast', 'High contrast']])
+  + select('size', 'Text size', ['100', '125', '150', '200'].map(pct))
+  + select('lh', 'Line spacing', [['1.5', '1.5'], ['1.8', '1.8'], ['2', '2']])
+  + select('motion', 'Motion', [['system', 'Match system'], ['reduce', 'Reduce']])
+  + '<label><input type="checkbox" data-cp-set="spot"> Spotlight the math part in focus</label>'
+  + '<label><input type="checkbox" data-cp-set="speech" aria-describedby="cp-speech-note"> Read aloud (browser voice)</label>'
+  + '<p id="cp-speech-note" class="cp-help">Using a screen reader? Leave read-aloud off, or you will hear everything twice.</p>'
+  + '<button type="button" data-cp-act="settings-reset">Reset settings</button></div></details></header>';
 
 const isString = (v: unknown): v is string => typeof v === 'string';
 
@@ -55,7 +74,7 @@ function assemble(
     + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${jsSha256}'; `
     + `style-src 'sha256-${cssSha256}'; img-src data:; base-uri 'none'; form-action 'none'">`
     + '<title>' + escapeHtml(title) + '</title><style>' + css + '</style><script>' + js + '</script></head>'
-    + '<body><a class="cp-skip" href="#main">Skip to content</a><main id="main" tabindex="-1">' + main + '</main>'
+    + '<body><a class="cp-skip" href="#main">Skip to content</a>' + SETTINGS_HTML + '<main id="main" tabindex="-1">' + main + '</main>'
     + '<div id="cp-live" class="cp-sr" aria-live="polite" aria-atomic="true"></div>'
     + '<footer class="cp-foot">' + escapeHtml(footer) + '</footer></body></html>';
 
@@ -114,9 +133,10 @@ function docTitle(doc: PackDocument): string {
 function docText(doc: PackDocument): string {
   try {
     const math = (id: string): string => doc.math.find((m) => m.id === id)?.source ?? '';
-    const line = (sentences: readonly Sentence[]): string => sentences
-      .map((s) => s.runs.map((r) => (r.kind === 'math' ? `$${math(r.mathId)}$` : r.text)).join(''))
-      .join(' ');
+    const runs = (rs: readonly InlineRun[]): string => rs.map((r) => (r.kind === 'math' ? `$${math(r.mathId)}$` : r.text)).join('');
+    const line = (sentences: readonly Sentence[]): string => sentences.map((s) => runs(s.runs)).join(' ');
+    const cardPart = (p: CardPart): string => (p.kind === 'p' ? runs(p.runs)
+      : p.kind === 'math' ? `$$${math(p.mathId)}$$` : p.items.map((it) => '- ' + runs(it)).join('\n'));
     return doc.blocks.map((b) => {
       switch (b.kind) {
         case 'heading': return '#'.repeat(b.level) + ' ' + line(b.sentences);
@@ -124,6 +144,7 @@ function docText(doc: PackDocument): string {
         case 'list': return b.items.map((it) => '- ' + line(it.sentences)).join('\n');
         case 'math': return `$$${math(b.mathId)}$$`;
         case 'rule': return '---';
+        case 'card': return `:::check ${runs(b.question)}\n${b.body.map(cardPart).join('\n\n')}\n:::`;
       }
     }).join('\n\n');
   } catch {

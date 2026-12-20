@@ -63,7 +63,8 @@ test('inline math: aria-hidden MathML plus one spoken reading', () => {
 test('the spec equation: hidden caption + MathML, then the keyboard tree outline, no warning', () => {
   const m = firstMath(SPEC);
   const html = renderEquation(m, 1);
-  assert.ok(html.startsWith('<div class="cp-eq"><p class="cp-eq-cap" id="m1-cap" aria-hidden="true">Equation 1</p>'
+  // The caption line holds the tree's name (first span) and the breadcrumb runtime.ts fills in (second span).
+  assert.ok(html.startsWith('<div class="cp-eq"><p class="cp-eq-cap" aria-hidden="true"><span id="m1-cap">Equation 1</span><span class="cp-crumb"></span></p>'
     + '<div class="cp-scroll"><div class="cp-dm"><math display="block" aria-hidden="true"><mrow data-cp-n="m1">'), html.slice(0, 300));
   assert.ok(html.includes('<mfrac data-cp-n="m1-2">'));
   assert.ok(html.includes('<msqrt data-cp-n="m1-2-0-2">'));
@@ -74,7 +75,7 @@ test('the spec equation: hidden caption + MathML, then the keyboard tree outline
   // a leaf has no aria-expanded
   assert.ok(html.includes('<li role="treeitem" id="m1-2-0-1" tabindex="-1" aria-labelledby="m1-2-0-1-l" data-cp-p="plus"><span class="cp-ti" id="m1-2-0-1-l">plus</span></li>'));
   assert.ok(!html.includes('cp-warn'));
-  assert.ok(!html.includes('cp-sr'), 'the tree root replaces the hidden reading');
+  assert.ok(!html.includes('class="cp-sr"'), 'the tree root replaces the hidden reading');
   // Every node is drawn by exactly one MathML element and listed by exactly one treeitem.
   const ids: string[] = [];
   walkMath(m.root, (n) => { ids.push(n.id); });
@@ -82,6 +83,8 @@ test('the spec equation: hidden caption + MathML, then the keyboard tree outline
     assert.equal(html.split(`data-cp-n="${id}"`).length - 1, 1, id);
     assert.equal(html.split(`role="treeitem" id="${id}"`).length - 1, 1, id);
   }
+  // A clean equation ends with its LaTeX source, collapsed and escaped.
+  assert.ok(html.endsWith('<details class="cp-src"><summary>LaTeX source</summary><code>x = \\frac{-b + \\sqrt{b^2 - 4ac}}{2a}</code></details></div>'), html.slice(-200));
   assert.deepEqual(scanMain(html), []);
 });
 
@@ -165,7 +168,7 @@ const count = (hay: string, needle: string): number => hay.split(needle).length 
 test('broken math reads its typed LaTeX exactly once', () => {
   // Whole-expression fallback: no hidden reading; the visible warning carries the LaTeX.
   const whole = renderEquation(firstMath('$$\\frac{a+b$$'), 1);
-  assert.ok(!whole.includes('cp-sr'), whole);
+  assert.ok(!whole.includes('class="cp-sr"'), whole);
   assert.equal(count(spokenText(whole), '\\frac{a+b'), 1);
   const inline = main('Bad $\\foo{x}$ here.', 'T');
   assert.ok(inline.includes('<span class="cp-im"><math display="inline" aria-hidden="true"><merror data-cp-n="m1"><mtext>\\foo{x}</mtext></merror></math></span>'));

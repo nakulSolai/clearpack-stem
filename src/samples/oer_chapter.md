@@ -38,6 +38,20 @@ Rates always carry units of output per unit of input. When $f$ measures distance
 4. A population is modeled by $P = 100 \cdot 2^x$, where $x$ is measured in hours. Is its rate of change constant, and how can you tell?
 5. Without computing a limit, use the graph of $y = \sin x$ to decide whether its rate of change at $x = 0$ is positive or negative.
 
+:::check What is the average rate of change of $f(x) = x^2$ from $x = 1$ to $x = 3$?
+Divide the change in output by the change in input:
+
+$$\frac{f(3) - f(1)}{3 - 1} = \frac{9 - 1}{2} = 4$$
+:::
+
+:::check What does the instantaneous rate of change at $x = 3$ describe?
+How fast the output is changing at that single input. It is the value the average rate of change approaches as $h$ approaches zero.
+:::
+
+:::check What units does a rate of change carry?
+Units of output per unit of input, such as meters per second when distance in meters depends on time in seconds.
+:::
+
 ---
 
 *This section is original synthetic text written for the ClearPack STEM demo and is not taken from any published textbook.*

@@ -55,6 +55,15 @@ export function pathText(m: WalkModel, id: string): AnnounceText {
 }
 
 /**
+ * "Fraction › Numerator › Square root": the breadcrumb shown after "Equation 1" while a part has focus. The caption
+ * already says "Equation", so a root that is an equation is not named again ('' when that root itself has focus).
+ */
+export function crumbText(m: WalkModel, id: string): string {
+  return pathTo(m, id).filter((x, i) => i > 0 || m.part(x).trim() !== 'equation').map((x) => m.part(x).trim()).filter((w) => w !== '')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' \u203a ');
+}
+
+/**
  * One key on the focused item `current`. `memory` maps a parent id to the child last visited under it,
  * so Down returns where you left off.
  */

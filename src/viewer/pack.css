@@ -1,26 +1,27 @@
 /* ClearPack pack styles. Inlined byte-exact under a hash CSP: no url(), no @import, no external fonts.
-   Text colours are >= 7:1 against their background (WCAG AAA); focus rings are >= 3:1. */
+   Every text colour is >= 7:1 against its background and the highlight (WCAG AAA); focus rings and
+   highlight outlines are >= 3:1. src/core/contrast.test.ts reads the four theme blocks below and checks it. */
 
 :root {
-  --fg: #1a1a1a; --bg: #fff; --muted: #4a4a4a; --link: #0b4ea2; --focus: #0b4ea2;
-  --warn: #7a2100; --mark: #fff3b0; --line: #767676;
+  --cp-fg: #1a1a1a; --cp-bg: #fff; --cp-muted: #575757; --cp-link: #0b4ea2; --cp-focus: #0b4ea2;
+  --cp-warn: #7a2100; --cp-mark: #fff3b0; --cp-line: #767676;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-cp-theme=light]) {
-    --fg: #f0f0f0; --bg: #121212; --muted: #c8c8c8; --link: #9ecbff; --focus: #9ecbff;
-    --warn: #ffb59a; --mark: #4a3f00; --line: #8a8a8a;
+    --cp-fg: #f0f0f0; --cp-bg: #121212; --cp-muted: #a8a8a8; --cp-link: #9ecbff; --cp-focus: #9ecbff;
+    --cp-warn: #ffb59a; --cp-mark: #3a3200; --cp-line: #8a8a8a;
     color-scheme: dark;
   }
 }
 :root[data-cp-theme=dark] {
-  --fg: #f0f0f0; --bg: #121212; --muted: #c8c8c8; --link: #9ecbff; --focus: #9ecbff;
-  --warn: #ffb59a; --mark: #4a3f00; --line: #8a8a8a;
+  --cp-fg: #f0f0f0; --cp-bg: #121212; --cp-muted: #a8a8a8; --cp-link: #9ecbff; --cp-focus: #9ecbff;
+  --cp-warn: #ffb59a; --cp-mark: #3a3200; --cp-line: #8a8a8a;
   color-scheme: dark;
 }
 :root[data-cp-theme=contrast] {
-  --fg: #fff; --bg: #000; --muted: #fff; --link: #ff0; --focus: #ff0;
-  --warn: #ff0; --mark: #3a3a00; --line: #fff;
+  --cp-fg: #fff; --cp-bg: #000; --cp-muted: #c8c8c8; --cp-link: #ff0; --cp-focus: #ff0;
+  --cp-warn: #ff0; --cp-mark: #3a3a00; --cp-line: #fff;
   color-scheme: dark;
 }
 
@@ -29,18 +30,19 @@
 :root[data-cp-size="200"] { font-size: 200%; }
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
-  color: var(--fg);
-  background: var(--bg);
+  color: var(--cp-fg);
+  background: var(--cp-bg);
   font: 1.125rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   overflow-wrap: break-word;
 }
 :root[data-cp-lh="1.8"] body { line-height: 1.8; }
 :root[data-cp-lh="2"] body { line-height: 2; }
 
-main, .cp-foot { max-width: 70ch; margin: 0 auto; padding: 1.5rem 1.25rem; }
+main, .cp-foot, .cp-top { max-width: 70ch; margin: 0 auto; padding: 1.5rem 1.25rem; }
 main { padding-bottom: 3rem; }
 main:focus { outline: none; }
 h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 2.25rem 0 1rem; }
@@ -50,9 +52,14 @@ h3 { font-size: 1.25rem; }
 p, ul, ol, dl, pre { margin: 0 0 1.25rem; }
 ul, ol { padding-left: 1.75rem; }
 li { margin: 0.5rem 0; }
-hr { border: 0; border-top: 1px solid var(--line); margin: 2.25rem 0; }
-a { color: var(--link); text-underline-offset: 0.15em; }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+hr { border: 0; border-top: 1px solid var(--cp-line); margin: 2.25rem 0; }
+a { color: var(--cp-link); text-underline-offset: 0.15em; }
+:focus-visible { outline: 3px solid var(--cp-focus); outline-offset: 2px; }
+button, select { font: inherit; color: var(--cp-fg); background: var(--cp-bg); border: 2px solid var(--cp-line); border-radius: 6px; padding: 0.3rem 0.75rem; }
+button, summary, label { cursor: pointer; }
+[aria-pressed=true] { background: var(--cp-mark); border-color: var(--cp-focus); }
+[aria-disabled=true] { color: var(--cp-muted); border-style: dashed; cursor: default; }
+input[type=checkbox] { width: 1.25em; height: 1.25em; margin: 0 0.5rem 0 0; vertical-align: -0.2em; accent-color: var(--cp-link); }
 
 code, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace; font-size: 0.95em; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -61,29 +68,69 @@ math { font-size: 1.15em; }
 .cp-dm math { font-size: 1.3em; }
 /* One scroller holds the drawn equation and its outline; it contains focusable items, so it is keyboard-scrollable. */
 .cp-scroll { overflow-x: auto; margin: 0 0 1.25rem; }
-.cp-warn { color: var(--warn); font-weight: 600; }
+.cp-warn { color: var(--cp-warn); font-weight: 600; }
 .cp-eq { margin: 0 0 1.5rem; }
-.cp-eq-cap { margin: 0; color: var(--muted); font-size: 0.95rem; font-weight: 600; }
+.cp-eq-cap { margin: 0; color: var(--cp-muted); font-size: 0.95rem; font-weight: 600; }
+.cp-crumb { color: var(--cp-fg); }
 .cp-eq .cp-scroll { margin: 0; }
-.cp-help { color: var(--muted); font-size: 0.95rem; border-left: 4px solid var(--line); padding-left: 0.75rem; }
+.cp-help { color: var(--cp-muted); font-size: 0.95rem; border-left: 4px solid var(--cp-line); padding-left: 0.75rem; }
+.cp-src { margin: 0.25rem 0 0; font-size: 0.95rem; }
+.cp-src > summary { color: var(--cp-muted); }
+.cp-src code { display: block; margin-top: 0.25rem; padding: 0.25rem 0.75rem; border-left: 4px solid var(--cp-line); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* MathTree outline (APG treeview). Collapsed groups hide only once the script runs; without it the whole outline shows. */
 .cp-tree, .cp-tree [role=group] { list-style: none; margin: 0; padding: 0; }
-.cp-tree [role=group] { margin-left: 0.45rem; padding-left: 1rem; border-left: 2px solid var(--line); }
+.cp-tree [role=group] { margin-left: 0.45rem; padding-left: 1rem; border-left: 2px solid var(--cp-line); }
 :root[data-cp-js=ready] .cp-tree [aria-expanded=false] > [role=group] { display: none; }
 .cp-tree [role=treeitem] { margin: 0.2rem 0; }
 .cp-tree [role=treeitem]:focus { outline: none; }
-.cp-ti { display: inline-block; padding: 0.1rem 0.4rem; border-radius: 4px; color: var(--muted); cursor: pointer; }
-.cp-tree [role=treeitem]:focus > .cp-ti { color: var(--fg); background: var(--mark); outline: 3px solid var(--focus); outline-offset: 1px; }
-.cp-hl { background: var(--mark); outline: 2px solid var(--focus); border-radius: 3px; }
+.cp-ti { display: inline-block; padding: 0.1rem 0.4rem; border-radius: 4px; color: var(--cp-muted); }
+.cp-tree [role=treeitem]:focus > .cp-ti { color: var(--cp-fg); background: var(--cp-mark); outline: 3px solid var(--cp-focus); outline-offset: 1px; }
+.cp-hl { background: var(--cp-mark); outline: 2px solid var(--cp-focus); border-radius: 3px; }
 .cp-dm [data-cp-n] { cursor: pointer; }
+/* Spotlight Mode: while you explore an equation, the rest of its drawing is muted (still >= 7:1) and the focused
+   part keeps full contrast. It uses colour rather than opacity, because a dimmed parent would also dim the focused child. */
+:root[data-cp-spot] .cp-spot math { color: var(--cp-muted); }
+:root[data-cp-spot] .cp-spot .cp-hl { color: var(--cp-fg); }
 .cp-mw { font-weight: 400; }
-p.cp-mw { border-left: 4px solid var(--warn); padding-left: 0.75rem; margin: 0.5rem 0 0; }
+p.cp-mw { border-left: 4px solid var(--cp-warn); padding-left: 0.75rem; margin: 0.5rem 0 0; }
 .cp-mw code { overflow-wrap: anywhere; }
-merror { color: var(--warn); outline: 1px dashed var(--warn); }
-.cp-s { scroll-margin-top: 2rem; }
+merror { color: var(--cp-warn); outline: 1px dashed var(--cp-warn); }
+.cp-s, .cp-steps > li { scroll-margin-top: 2rem; }
 .cp-s:focus { outline: none; }
-.cp-s:target, .cp-s:focus-visible { background: var(--mark); outline: 2px solid var(--focus); }
+/* :target in a downloaded pack; .cp-hl when runtime.ts jumps in place inside the Studio preview. Both look the same. */
+.cp-s:target, .cp-s:focus-visible, .cp-steps > li:target, .cp-s.cp-hl { background: var(--cp-mark); outline: 2px solid var(--cp-focus); }
+
+/* Jargon: the first use of a term is a disclosure button; its definition opens as a block callout below the line. */
+.cp-term { padding: 0 0.1em; border: 0; border-bottom: 2px dotted var(--cp-link); border-radius: 0; background: none; color: inherit; line-height: inherit; }
+.cp-term[aria-expanded=true] { border-bottom-style: solid; background: var(--cp-mark); }
+.cp-def { display: block; margin: 0.5rem 0 0.75rem; padding: 0.5rem 0.75rem; border-left: 4px solid var(--cp-link); background: var(--cp-mark); }
+#cp-glossary dt { font-weight: 700; }
+#cp-glossary dd { margin: 0 0 0.75rem 1.25rem; }
+
+/* Checklist and One step at a time. */
+.cp-k { font-weight: 700; }
+.cp-due { display: block; }
+.cp-steps { padding-left: 2.25rem; }
+.cp-steps > li { margin: 0.75rem 0; padding: 0.25rem 0.5rem; }
+.cp-go, .cp-back { font-size: 0.85em; white-space: nowrap; }
+.cp-bar button { margin: 0 0.25rem 0.5rem 0; }
+:root:not([data-cp-onestep]) :is([data-cp-act=step-prev], [data-cp-act=step-next]) { display: none; }
+:root[data-cp-onestep] .cp-steps > li:not(.cp-cur):not(:target) { display: none; }
+.cp-cur { font-size: 1.15em; border-left: 4px solid var(--cp-focus); }
+
+/* Self-check cards: native <details>, no script. */
+.cp-card { margin: 0 0 1rem; padding: 0.5rem 1rem; border: 2px solid var(--cp-line); border-radius: 8px; }
+.cp-card > summary { font-weight: 600; }
+.cp-ans { padding-top: 0.5rem; }
+.cp-ans > :last-child { margin-bottom: 0; }
+
+/* Reading settings, above <main>. Like the checklist controls, they need the script, so they hide without it. */
+.cp-top { padding-bottom: 0; }
+.cp-set > summary { font-weight: 600; }
+.cp-setg { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; padding-top: 0.75rem; }
+.cp-setg p { flex-basis: 100%; margin: 0; }
+:root:not([data-cp-js=ready]) :is(.cp-top, .cp-bar) { display: none; }
 
 .cp-sr {
   position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -91,10 +138,10 @@ merror { color: var(--warn); outline: 1px dashed var(--warn); }
 }
 .cp-skip {
   position: absolute; left: 0.5rem; top: -100rem; z-index: 10; padding: 0.5rem 1rem;
-  color: var(--link); background: var(--bg); border: 3px solid var(--focus);
+  color: var(--cp-link); background: var(--cp-bg); border: 3px solid var(--cp-focus);
 }
 .cp-skip:focus { top: 0.5rem; }
-.cp-foot { color: var(--muted); border-top: 1px solid var(--line); font-size: 0.95rem; }
+.cp-foot { color: var(--cp-muted); border-top: 1px solid var(--cp-line); font-size: 0.95rem; }
 
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-cp-motion=reduce]) { scroll-behavior: smooth; }
@@ -106,11 +153,28 @@ merror { color: var(--warn); outline: 1px dashed var(--warn); }
   animation: none !important; transition: none !important;
 }
 
+/* Windows High Contrast and other forced palettes drop backgrounds, so highlights become system-colour outlines. */
+@media (forced-colors: active) {
+  :focus-visible, .cp-hl, .cp-s:target, .cp-steps > li:target, .cp-tree [role=treeitem]:focus > .cp-ti, [aria-pressed=true] {
+    outline: 3px solid Highlight;
+  }
+  .cp-term { border-bottom-color: LinkText; }
+  .cp-def, .cp-cur { border-left-color: CanvasText; }
+}
+
 @media print {
-  .cp-skip, .cp-foot { display: none; }
-  body { color: #000; background: #fff; font-size: 12pt; }
+  :root:is([data-cp-js]) { --cp-fg: #000; --cp-bg: #fff; --cp-muted: #000; --cp-link: #000; --cp-warn: #000; --cp-mark: #fff; --cp-line: #000; }
+  .cp-skip, .cp-foot, .cp-top, .cp-bar, .cp-back, .cp-go, .cp-src, .cp-tree, .cp-help, .cp-def, #cp-store-note { display: none !important; }
+  body { font-size: 12pt; }
   main { max-width: none; padding: 0; }
-  a { color: #000; }
   .cp-scroll { overflow: visible; }
-  .cp-tree [role=group] { display: none; }
+  .cp-term { border: 0; }
+  :root[data-cp-onestep] .cp-steps > li { display: list-item; }
+  .cp-steps > li, .cp-card, .cp-eq { break-inside: avoid; }
+  .cp-card > summary { list-style: none; }
+}
+/* Printed self-check cards show their answers too (browsers that support ::details-content). Kept in its own
+   rule: an unknown pseudo-element would drop every other selector in a shared list. */
+@media print {
+  .cp-card::details-content { content-visibility: visible; display: block; }
 }

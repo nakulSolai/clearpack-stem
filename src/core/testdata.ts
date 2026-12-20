@@ -18,6 +18,8 @@ export const MALFORMED_CASES: readonly CorpusCase[] = [
   { name: 'lone-dollar', markdown: 'The lab kit costs $5 and the manual is free.\n' },
   { name: 'sqrt-missing-argument', markdown: 'Root:\n\n$$x = \\sqrt$$\n', expectWarning: 'math-missing-argument' },
   { name: 'empty', markdown: '' },
+  { name: 'unclosed-card', markdown: 'Before.\n\n:::check A question with no closing line?\nThe answer.\n\nAfter.\n', expectWarning: 'md-unclosed-card' },
+  { name: 'card-flood', markdown: ':::check Q $x$?\nA $\\frac{1}{2}$.\n:::\n\n'.repeat(1_500) },
   // One ~50 KB paragraph of short sentences. Linear sentence splitting exports it in about 250 ms;
   // the old per-sentence rescan of every run took over a second (pack.test.ts times a 100 KB one).
   { name: 'long-paragraph-math', markdown: 'A $x$. '.repeat(7_200) },
@@ -37,4 +39,5 @@ export const INJECTION_CASES: readonly CorpusCase[] = [
   { name: 'comment-open', markdown: 'Before <!-- a comment that never closes\n', expectWarning: 'md-raw-html-escaped' },
   { name: 'attribute-breakout', markdown: 'x" title="y"><svg onload=alert(1)>\n', expectWarning: 'md-raw-html-escaped' },
   { name: 'javascript-url', markdown: '[click me](javascript:alert(1)) or javascript:alert(1)\n' },
+  { name: 'card-script', markdown: ':::check <script>alert(1)</script> Question?\n<img src=x onerror=alert(1)> answer\n:::\n', expectWarning: 'md-raw-html-escaped' },
 ];
